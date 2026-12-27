@@ -187,6 +187,66 @@
       GDR.Audio.resumeAll();
     },
 
+    async loadCommunity(meta) {
+      try {
+        const m0 = (meta && typeof meta === 'object') ? meta : { id: String(meta) };
+        const id = String(m0.id != null ? m0.id : m0.levelID != null ? m0.levelID : '');
+        if (!/^\d+$/.test(id)) throw new Error('Invalid level ID');
+        const UI = GDR.UI;
+        const gp = 'https://gdbrowser.com/api/level/' + id;
+        const urls = [
+          gp,
+          gp + '?download=true',
+          gp + '?data=true',
+          gp + '?download=1',
+          gp + '?data=1',
+          'https://api.allorigins.win/raw?url=' + encodeURIComponent(gp),
+          'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(gp),
+        ];
+        let j = null, data = null;
+        for (const u of urls) {
+          try {
+            const jj = await UI.fetchJSONTimeout(u, 12000);
+            if (!jj) continue;
+            const cand = jj.data || jj.levelString || jj.level || jj.levelData || jj.raw ||
+              (jj.data && typeof jj.data === 'object' ? (jj.data.levelString || jj.data.level || jj.data.raw) : null);
+            if (!j) j = jj;
+            if (typeof cand === 'string' && cand.length > 20) { j = jj; data = cand; break; }
+          } catch (e) { /* next candidate */ }
+        }
+        if (!data) throw new Error('No level data returned. You can paste the level string in CUSTOM instead.');
+        const m2 = await decodeGDString(data);
+        m2.name = m0.name || (j && j.name) || m2.name || ('Level ' + id);
+        m2.artist = m0.author || (j && (j.author || j.creator)) || m2.artist || '';
+        if (j && j.difficulty) m2.difficulty = j.difficulty;
+        if (j && (j.stars || j.starsCount)) m2.stars = parseInt(j.stars || j.starsCount, 10) || 0;
+        m2.id = 'custom';
+        m2.communityId = id;
+        await this.startLevel(m2);
+      } catch (e) {
+        console.warn(e);
+        alert('Failed to load community level: ' + (e && e.message ? e.message : e));
+      }
+    },
+
+    async applyIcons() {
+      if (!this.game || !this.atlas || !GDR.UI || !GDR.UI.getIconSel || !GDR.ICON_CATS) return;
+      const sel = GDR.UI.getIconSel();
+      const prev = this.game.iconFrames || {};
+      const next = Object.assign({}, prev);
+      for (const c of GDR.ICON_CATS) {
+        const n = sel[c.key];
+        if (n == null) continue;
+        const sheet = c.prefix + '_' + (n < 10 ? '0' + n : String(n));
+        const fr = c.frame(n);
+        if (!this.atlas.frames[fr]) {
+          try { await GDR.loadIconSheet(this.atlas, sheet); } catch (e) {}
+        }
+        if (this.atlas.frames[fr]) next[c.key] = fr;
+      }
+      this.game.iconFrames = next;
+    },
+
     async loadCustom(val) {
       try {
         let text = String(val || '').trim();
@@ -365,6 +425,8 @@
       game.render(r, dt);
     }
     if (GDR.UI && GDR.UI.tickMenu) GDR.UI.tickMenu(t);
+    if (GDR.UI && GDR.UI.tickLevels) GDR.UI.tickLevels(t);
+    if (GDR.UI && GDR.UI.tickEditor) GDR.UI.tickEditor(t);
   }
 
   // ------------------------------------------------------------------
@@ -412,6 +474,8 @@
       wireHooks(game);
       wireInput();
       UI.init(atlas);
+      UI.setLoadingText('Applying icons...');
+      await App.applyIcons();
 
       window.addEventListener('resize', layoutGame);
       window.addEventListener('orientationchange', () => setTimeout(layoutGame, 120));

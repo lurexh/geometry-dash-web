@@ -97,12 +97,12 @@
       ctx.translate(cx, cy);
       ctx.imageSmoothingEnabled = true;
       if (s.rot) {
-        // Atlas region occupies (s.x..s.x+s.h, s.y..s.y+s.w); sprite stored rotated 90deg CCW.
-        // Draw: translate to center, rotate CW 90, draw region centered scaled.
-        ctx.rotate(Math.PI / 2);
-        // After rotation: local +x = screen down, local +y = screen left... region is (w=s.h, h=s.w); we want display (w=s.lw, h=s.lh)
-        const rw = s.h, rh = s.w;
-        ctx.drawImage(im, s.x, s.y, rw, rh, -(s.lh / 2), -(s.lw / 2), s.lh, s.lw);
+        // TexturePacker/cocos rotated frame: logical size is (s.w, s.h); the physical
+        // atlas region is stored rotated 90deg clockwise, i.e. width=s.h, height=s.w.
+        // Rotate canvas CCW by 90deg so the region renders upright.
+        ctx.rotate(-Math.PI / 2);
+        // local +x maps to screen up (display height h), local +y maps to screen right (display width w)
+        ctx.drawImage(im, s.x, s.y, s.h, s.w, -h / 2, -w / 2, h, w);
       } else {
         ctx.drawImage(im, s.x, s.y, s.w, s.h, -w / 2, -h / 2, w, h);
       }
@@ -180,7 +180,7 @@
 
   GDR.Atlas = Atlas;
   GDR.loadIconSheet = loadIconSheet;
-  GDR.iconSheets = ['player_01', 'ship_01', 'bird_01', 'dart_01', 'robot_01', 'spider_01', 'swing_01', 'ball_01', 'trail_01'];
+  GDR.iconSheets = ['player_01', 'ship_01', 'bird_01', 'dart_01', 'robot_01', 'spider_01', 'swing_01', 'player_ball_01'];
 
   // ---------------- WebGL Sprite Renderer ----------------
   const VS = `
@@ -355,8 +355,9 @@
         const qy = (1 - ly0 / hh) / 2;
         let u, vv;
         if (s.rot) {
-          u = (s.x + ins + qy * (rh - 2 * ins)) / tw;
-          vv = (s.y + rh - ins - qx * (rw - 2 * ins)) / th;
+          // physical region at (x,y) has width=s.h, height=s.w, rotated 90deg CW
+          u = (s.x + ins + (1 - qy) * (s.h - 2 * ins)) / tw;
+          vv = (s.y + ins + qx * (s.w - 2 * ins)) / th;
         } else {
           u = (s.x + ins + qx * (rw - 2 * ins)) / tw;
           vv = (s.y + ins + qy * (rh - 2 * ins)) / th;

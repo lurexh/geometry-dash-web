@@ -127,7 +127,7 @@
         robot: pick('robot_01', ['robot_01_01_001.png', 'robot_01_001.png']),
         spider: pick('spider_01', ['spider_01_01_001.png', 'spider_01_001.png']),
         swing: pick('swing_01', ['swing_01_001.png']),
-        ball: pick('player_01', ['player_01_001.png']),
+        ball: pick('player_ball_01', ['player_ball_01_001.png', 'player_01_001.png']),
       };
     }
 
