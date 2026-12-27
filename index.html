@@ -10,30 +10,32 @@
   #game-container { position: relative; width: 100vw; height: 100vh; background: #000; display: block; overflow: hidden; }
   canvas#game { display: block; width: 100vw; height: 100vh; background: #000; }
 
-  /* Loading - appears briefly while assets preload */
+  /* Loading screen */
   #loading {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    color: #00ff00; font-family: 'Courier New', monospace; text-align: center;
-    z-index: 5000; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 10000; color: #00ff00; font-family: 'Courier New', monospace;
   }
-  #loading-bar-bg { width: 260px; height: 5px; background: #1a1a1a; border: 1px solid #333;
-    border-radius: 2px; overflow: hidden; }
+  #loading-bar-bg { width: 300px; height: 6px; background: #1a1a1a; border: 1px solid #333;
+    margin-top: 20px; border-radius: 3px; overflow: hidden; }
   #loading-bar-fill { width: 0%; height: 100%; background: #00ff00; transition: width 0.05s; }
 
-  /* UI overlay */
+  /* UI overlay - only visible during gameplay */
   #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    pointer-events: none; z-index: 2000; }
+    pointer-events: none; z-index: 2000; display: none; }
   #fps-counter { position: absolute; top: 8px; left: 8px; color: #00ff00; font-size: 12px;
     z-index: 2100; pointer-events: auto; text-shadow: 0 0 4px #000; }
   #hud { position: absolute; top: 8px; right: 8px; color: #00ff00;
     font-family: 'Courier New', monospace; font-size: 14px; z-index: 2100; pointer-events: none;
     text-shadow: 0 0 4px #000; line-height: 1.6; }
 
-  /* Main menu */
-  #menu-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    pointer-events: auto; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  #menu-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%); }
+  /* Main menu - covers screen */
+  #menu-container {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 3000; pointer-events: auto;
+  }
   #menu-title { color: #00ff00; font-size: 42px; font-weight: bold; margin-bottom: 8px;
     text-shadow: 0 0 12px #00ff00; }
   #menu-sub { color: #ffffff; font-size: 16px; margin-bottom: 40px; }
@@ -53,12 +55,12 @@
   }
   #level-code-input::placeholder { color: #44ff44; }
 
-  /* Credits panel */
+  /* Credits panel - centered popup */
   #credits-panel {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     background: #0a0a0a; border: 2px solid #00ff00; padding: 30px; color: #00ff00;
     z-index: 4000; text-align: center; box-shadow: 0 0 30px #00ff00; max-width: 90vw;
-    max-height: 90vh; overflow-y: auto; pointer-events: auto;
+    max-height: 90vh; overflow-y: auto; pointer-events: auto; display: none;
   }
   #credits-panel h2 { margin: 0 0 16px 0; font-size: 24px; }
   #credits-panel p { margin: 0 0 22px 0; font-size: 16px; line-height: 1.5; }
@@ -95,18 +97,14 @@
 <div id="game-container">
   <canvas id="game"></canvas>
 
+  <!-- Loading screen -->
   <div id="loading">
-    <div id="loading-text">Initializing Geometry Dash...</div>
+    <div id="loading-text">Loading Geometry Dash...</div>
     <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
   </div>
 
-  <div id="ui-layer">
-    <div id="fps-counter">FPS: --</div>
-    <div id="hud">Progress: 0%<br>Deaths: 0<br>Score: 0</div>
-  </div>
-
+  <!-- Main menu -->
   <div id="menu-container">
-    <div id="menu-bg"></div>
     <div id="menu-title">GEOMETRY DASH</div>
     <div id="menu-sub">WEB PORT by Anklebiter</div>
     <button class="menu-btn" onclick="game.playLevel('levels/1.json')">PLAY</button>
@@ -119,12 +117,20 @@
     </div>
   </div>
 
+  <!-- UI overlay (gameplay only) -->
+  <div id="ui-layer">
+    <div id="fps-counter">FPS: --</div>
+    <div id="hud">Progress: 0%<br>Deaths: 0<br>Score: 0</div>
+  </div>
+
+  <!-- Credits panel -->
   <div id="credits-panel">
     <h2>PORT BY ANKLEBITER</h2>
     <p>This port was made by Anklebiter (Christian), this project took 2 months so please share it!</p>
     <button id="credits-close">CLOSE</button>
   </div>
 
+  <!-- Death overlay -->
   <div id="death-overlay">
     <div id="death-text">CRASHED</div>
     <button id="death-btn" onclick="game.respawn()">RESPAWN</button>
@@ -133,8 +139,8 @@
 
 <script>
 /* ========================================================================
-   GEOMETRY DASH WEB — WebGL + Web Audio + ALL REAL APK ASSETS
-   Everything extracted from com.robtopx.geometryjump APK (6,148 files)
+   GEOMETRY DASH WEB — WebGL + Web Audio + Real APK Assets
+   Everything extracted from com.robtopx.geometryjump APK
    ======================================================================== */
 
 const canvas = document.getElementById('game');
@@ -188,7 +194,6 @@ function compileShader(type, source){
   gl.shaderSource(s, source);
   gl.compileShader(s);
   if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
-    console.error(gl.getShaderInfoLog(s));
     gl.deleteShader(s);
     return null;
   }
@@ -225,23 +230,14 @@ const buf_pos = gl.createBuffer();
 const buf_uv = gl.createBuffer();
 const buf_color = gl.createBuffer();
 
-// Texture cache — loads from assets/ (extracted from real GD APK)
+// Texture cache — only load what's needed
 const TEX = {};
 const TEXTURE_FILES = {
   'gameSheet': 'assets/GJ_GameSheet.png',
   'gameSheetHD': 'assets/GJ_GameSheet-hd.png',
   'gameSheet02': 'assets/GJ_GameSheet02.png',
-  'gameSheet02HD': 'assets/GJ_GameSheet02-hd.png',
-  'gameSheet03': 'assets/GJ_GameSheet03.png',
-  'gameSheet03HD': 'assets/GJ_GameSheet03-hd.png',
-  'gameSheet04': 'assets/GJ_GameSheet04.png',
-  'gameSheet04HD': 'assets/GJ_GameSheet04-hd.png',
   'dungeonSheet': 'assets/DungeonSheet.png',
-  'dungeonSheetHD': 'assets/DungeonSheet-hd.png',
-  'fireSheet': 'assets/FireSheet_01.png',
-  'fireSheetHD': 'assets/FireSheet_01-hd.png',
-  'colourPickerSheet': 'assets/CCControlColourPickerSpriteSheet.png',
-  'colourPickerSheetHD': 'assets/CCControlColourPickerSpriteSheet-hd.png'
+  'fireSheet': 'assets/FireSheet_01.png'
 };
 
 function loadTexture(name, url){
@@ -254,7 +250,6 @@ function loadTexture(name, url){
     img.onload = () => {
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.generateMipmap(gl.TEXTURE_2D);
       TEX[name] = tex;
       resolve();
     };
@@ -273,9 +268,8 @@ function bindTexture(name){
   }
 }
 
-// ============ AUDIO (Web Audio API - real GD MP3s from APK) ============
+// ============ AUDIO ============
 let audioCtx = null;
-let audioStarted = false;
 let musicSource = null;
 let musicBuffers = {};
 let musicGain = null;
@@ -288,15 +282,6 @@ const MUSIC_FILES = {
   'clubstep': 'assets/Clubstep.mp3',
   'electrodynamix': 'assets/Electrodynamix.mp3',
   'fingerdash': 'assets/Fingerdash.mp3',
-  'deadlocked': 'assets/Deadlocked.mp3',
-  'dryOut': 'assets/DryOut.mp3',
-  'dash': 'assets/Dash.mp3',
-  'cycles': 'assets/Cycles.mp3',
-  'djRubRub': 'assets/DJRubRub.mp3',
-  'electroman': 'assets/Electroman.mp3',
-  'cantLetGo': 'assets/CantLetGo.mp3',
-  'clutterfunk': 'assets/Clutterfunk.mp3',
-  'baseAfterBase2': 'assets/BaseAfterBase.mp3',
 };
 
 async function initAudio(){
@@ -305,18 +290,15 @@ async function initAudio(){
   musicGain = audioCtx.createGain();
   musicGain.gain.value = 0.7;
   musicGain.connect(audioCtx.destination);
-  audioStarted = true;
 }
 
 async function loadMusic(key, url){
   if(!audioCtx) await initAudio();
   try {
     const res = await fetch(url);
-    const arrayBuffer = await res.arrayBuffer();
-    musicBuffers[key] = await audioCtx.decodeAudioData(arrayBuffer);
-  } catch(e){
-    console.log('Music load deferred:', key, e.message);
-  }
+    const ab = await res.arrayBuffer();
+    musicBuffers[key] = await audioCtx.decodeAudioData(ab);
+  } catch(e){}
 }
 
 function playMusic(key){
@@ -325,57 +307,13 @@ function playMusic(key){
   musicSource = audioCtx.createBufferSource();
   musicSource.buffer = musicBuffers[key];
   musicSource.connect(musicGain);
-  const startTime = audioCtx.currentTime + 0.05;
-  musicSource.start(startTime, 0);
-  gameStartTime = startTime;
+  musicSource.start(audioCtx.currentTime + 0.05, 0);
+  gameStartTime = audioCtx.currentTime + 0.05;
   musicSource.onended = () => { musicSource = null; };
 }
 
 function stopMusic(){
   if(musicSource){ try{ musicSource.stop(); }catch(e){} musicSource = null; }
-}
-
-function getSongTime(){
-  if(!audioCtx || !gameStartTime) return 0;
-  return audioCtx.currentTime - gameStartTime;
-}
-
-// ============ ASSET PRELOAD ============
-let assetsLoaded = 0;
-const totalAssets = Object.keys(TEXTURE_FILES).length + Object.keys(MUSIC_FILES.length ? MUSIC_FILES : {}).length;
-
-function updateLoading(pct){
-  const fill = document.getElementById('loading-bar-fill');
-  const text = document.getElementById('loading-text');
-  if(fill) fill.style.width = pct + '%';
-  if(text) text.textContent = 'Loading Geometry Dash... ' + pct + '%';
-}
-
-async function preloadAllAssets(){
-  let loaded = 0;
-  const total = Object.keys(TEXTURE_FILES).length + Object.keys(MUSIC_FILES).length;
-
-  // Load textures
-  for (const [name, url] of Object.entries(TEXTURE_FILES)){
-    await loadTexture(name, url);
-    loaded++;
-    updateLoading(Math.round((loaded / total) * 100));
-  }
-
-  // Load music
-  for (const [key, url] of Object.entries(MUSIC_FILES)){
-    await loadMusic(key, url);
-    loaded++;
-    updateLoading(Math.round((loaded / total) * 100));
-  }
-
-  updateLoading(100);
-  setTimeout(() => {
-    document.getElementById('loading').style.display = 'none';
-    game.SCREEN = 'MENU';
-    lastFrame = performance.now();
-    requestAnimationFrame(loop);
-  }, 300);
 }
 
 // ============ GAME STATE ============
@@ -428,11 +366,11 @@ window.game = {
   },
 
   loadLevelJSON(url){
-    document.getElementById('loading').style.display = 'block';
+    document.getElementById('loading').style.display = 'flex';
     document.getElementById('loading-text').textContent = 'Loading level...';
     document.getElementById('loading-bar-fill').style.width = '0%';
     fetch(url)
-      .then(r => { if(!r.ok) throw new Error('Level not found: ' + r.status); return r.json(); })
+      .then(r => { if(!r.ok) throw new Error('Level not found'); return r.json(); })
       .then(data => {
         this.currentLevel = data;
         this.levelObjects = data.objects.map(o => this.parseGDObject(o)).sort((a,b)=>a.x-b.x);
@@ -445,14 +383,15 @@ window.game = {
         this.score = 0;
         this.SCREEN = 'PLAYING';
         document.getElementById('loading').style.display = 'none';
-        // Sync music to level
+        document.getElementById('ui-layer').style.display = 'block';
+        document.getElementById('menu-container').style.display = 'none';
         const track = Object.keys(MUSIC_FILES)[Math.floor(Math.random() * Object.keys(MUSIC_FILES).length)];
         playMusic(track);
       })
       .catch(e => {
         console.error('Level load failed', e);
         document.getElementById('loading').style.display = 'none';
-        alert('Failed to load level. Check the URL or level code.');
+        alert('Failed to load level.');
       });
   },
 
@@ -468,6 +407,14 @@ window.game = {
 
   showCredits(){
     this.SCREEN = 'CREDITS';
+    document.getElementById('credits-panel').style.display = 'block';
+    document.getElementById('menu-container').style.display = 'none';
+  },
+
+  hideCredits(){
+    this.SCREEN = 'MENU';
+    document.getElementById('credits-panel').style.display = 'none';
+    document.getElementById('menu-container').style.display = 'flex';
   },
 
   respawn(){
@@ -477,20 +424,16 @@ window.game = {
     this.cameraX = Math.max(0, this.cameraX - 300);
     this.obstacles = [];
     this.levelIndex = Math.max(0, this.levelIndex - 40);
+    document.getElementById('death-overlay').style.display = 'none';
     playMusic('backOnTrack');
   },
 
-  generateFallback(){
-    this.levelObjects = [];
-    for(let i=0;i<120;i++){
-      const x = 200 + i*110;
-      const type = (i%6===0)?2:1;
-      this.levelObjects.push({type:type, x:x, y:this.groundY()-this.player.size, rot:0, scale:1, color:255, group:0});
-    }
-    this.currentLevel = {objects: this.levelObjects};
-    this.levelIndex = 0; this.cameraX = 0; this.obstacles = []; this.resetPlayer();
-    this.levelProgress = 0; this.deaths = 0; this.SCREEN = 'PLAYING';
-    playMusic('backOnTrack');
+  backToMenu(){
+    this.SCREEN = 'MENU';
+    stopMusic();
+    document.getElementById('death-overlay').style.display = 'none';
+    document.getElementById('ui-layer').style.display = 'none';
+    document.getElementById('menu-container').style.display = 'flex';
   }
 };
 
@@ -499,7 +442,7 @@ window.showCredits = () => game.showCredits();
 window.loadCodeLevel = () => game.loadCodeLevel();
 window.respawn = () => game.respawn();
 
-document.getElementById('credits-close').onclick = function(){ game.SCREEN = 'MENU'; };
+document.getElementById('credits-close').onclick = function(){ game.hideCredits(); };
 
 // ============ INPUT ============
 let jumpPressed = false;
@@ -513,7 +456,10 @@ function onJump(){
 window.addEventListener('keydown', e => {
   if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Enter') onJump();
   if(e.code==='KeyR' && game.SCREEN==='DEAD') game.respawn();
-  if(e.code==='Escape') game.SCREEN = 'MENU';
+  if(e.code==='Escape'){
+    if(game.SCREEN==='PLAYING' || game.SCREEN==='DEAD') game.backToMenu();
+    else if(game.SCREEN==='CREDITS') game.hideCredits();
+  }
   if(game.SCREEN==='MENU'){
     if(e.code==='ArrowDown'||e.code==='ArrowUp') game.menuSelected = (game.menuSelected+1)%4;
     if(e.code==='Enter'){
@@ -522,7 +468,6 @@ window.addEventListener('keydown', e => {
     }
   }
 });
-window.addEventListener('keyup', e=>{});
 window.addEventListener('mousedown', e=>{
   if(game.SCREEN==='LOADING') return;
   if(game.SCREEN==='MENU'){
@@ -575,7 +520,7 @@ function updateObstacles(dt){
       game.player.dead = true;
       game.deaths++;
       spawnParticles(game.player.x+game.player.size/2, game.player.y+game.player.size/2, '#ff4444', 12);
-      setTimeout(()=>{ game.SCREEN='DEAD'; }, 100);
+      setTimeout(()=>{ game.SCREEN='DEAD'; document.getElementById('death-overlay').style.display='flex'; }, 100);
     }
   }
 }
@@ -699,11 +644,7 @@ function loop(ts){
   const dt = ts - lastFrame;
   lastFrame = ts;
 
-  if(game.SCREEN === 'MENU'){
-    // CSS menu
-  } else if(game.SCREEN === 'CREDITS'){
-    // CSS panel
-  } else {
+  if(game.SCREEN === 'PLAYING' || game.SCREEN === 'DEAD'){
     acc += dt;
     while(acc >= 10){
       updatePlayer(10/1000);
@@ -723,16 +664,32 @@ function loop(ts){
   }
   jumpPressed = false;
 
-  // Update HUD
-  document.getElementById('hud').innerHTML = 'Progress: ' + game.levelProgress + '%<br>Deaths: ' + game.deaths + '<br>Score: ' + game.score;
-
-  if(game.SCREEN === 'MENU' || game.SCREEN === 'CREDITS' || game.SCREEN === 'PLAYING' || game.SCREEN === 'DEAD' || game.SCREEN === 'LOADING'){
-    requestAnimationFrame(loop);
+  if(game.SCREEN === 'PLAYING' || game.SCREEN === 'DEAD'){
+    document.getElementById('hud').innerHTML = 'Progress: ' + game.levelProgress + '%<br>Deaths: ' + game.deaths + '<br>Score: ' + game.score;
   }
+
+  requestAnimationFrame(loop);
 }
 
-// Start preloading all APK assets immediately
-preloadAllAssets();
+// ============ INIT ============
+async function init(){
+  // Preload core textures only (5 files, not all 6000)
+  for (const [name, url] of Object.entries(TEXTURE_FILES)){
+    await loadTexture(name, url);
+  }
+  // Preload music in background
+  for (const [key, url] of Object.entries(MUSIC_FILES)){
+    loadMusic(key, url);
+  }
+
+  document.getElementById('loading').style.display = 'none';
+  game.SCREEN = 'MENU';
+  document.getElementById('menu-container').style.display = 'flex';
+  lastFrame = performance.now();
+  requestAnimationFrame(loop);
+}
+
+init();
 </script>
 </body>
 </html>
