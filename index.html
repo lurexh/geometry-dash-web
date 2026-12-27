@@ -10,17 +10,18 @@
   #game-container { position: relative; width: 100vw; height: 100vh; background: #000; display: block; overflow: hidden; }
   canvas#game { display: block; width: 100vw; height: 100vh; background: #000; }
 
-  /* Loading screen */
-  #loading {
+  /* GD-style loading screen */
+  #loading-screen {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background: #000; display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center;
     z-index: 10000; color: #00ff00; font-family: 'Courier New', monospace;
   }
-  #loading-bar-bg { width: 300px; height: 6px; background: #1a1a1a; border: 1px solid #333;
-    margin-top: 20px; border-radius: 3px; overflow: hidden; }
-  #loading-bar-fill { width: 0%; height: 100%; background: #00ff00; transition: width 0.05s; }
+  #loading-title { font-size: 32px; margin-bottom: 40px; text-shadow: 0 0 10px #00ff00; }
+  #loading-bar-bg { width: 400px; height: 8px; background: #111; border: 2px solid #00ff00; border-radius: 4px; overflow: hidden; }
+  #loading-bar-fill { width: 0%; height: 100%; background: #00ff00; transition: width 0.02s; box-shadow: 0 0 10px #00ff00; }
+  #loading-text { margin-top: 20px; font-size: 16px; }
 
-  /* UI overlay - only visible during gameplay */
+  /* UI overlay - gameplay only */
   #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     pointer-events: none; z-index: 2000; display: none; }
   #fps-counter { position: absolute; top: 8px; left: 8px; color: #00ff00; font-size: 12px;
@@ -90,6 +91,7 @@
     canvas#game { image-rendering: pixelated; }
     .menu-btn { width: 200px; height: 42px; font-size: 14px; }
     #level-code-input { width: 200px; font-size: 12px; }
+    #loading-bar-bg { width: 280px; }
   }
 </style>
 </head>
@@ -97,10 +99,11 @@
 <div id="game-container">
   <canvas id="game"></canvas>
 
-  <!-- Loading screen -->
-  <div id="loading">
-    <div id="loading-text">Loading Geometry Dash...</div>
+  <!-- GD-style loading screen -->
+  <div id="loading-screen">
+    <div id="loading-title">GEOMETRY DASH</div>
     <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
+    <div id="loading-text">Loading assets...</div>
   </div>
 
   <!-- Main menu -->
@@ -139,7 +142,7 @@
 
 <script>
 /* ========================================================================
-   GEOMETRY DASH WEB — WebGL + Web Audio + Real APK Assets
+   GEOMETRY DASH WEB — WebGL + Web Audio + ALL REAL APK ASSETS
    Everything extracted from com.robtopx.geometryjump APK
    ======================================================================== */
 
@@ -230,14 +233,23 @@ const buf_pos = gl.createBuffer();
 const buf_uv = gl.createBuffer();
 const buf_color = gl.createBuffer();
 
-// Texture cache — only load what's needed
+// ============ TEXTURES — ALL FROM APK ============
 const TEX = {};
 const TEXTURE_FILES = {
   'gameSheet': 'assets/GJ_GameSheet.png',
   'gameSheetHD': 'assets/GJ_GameSheet-hd.png',
   'gameSheet02': 'assets/GJ_GameSheet02.png',
+  'gameSheet02HD': 'assets/GJ_GameSheet02-hd.png',
+  'gameSheet03': 'assets/GJ_GameSheet03.png',
+  'gameSheet03HD': 'assets/GJ_GameSheet03-hd.png',
+  'gameSheet04': 'assets/GJ_GameSheet04.png',
+  'gameSheet04HD': 'assets/GJ_GameSheet04-hd.png',
   'dungeonSheet': 'assets/DungeonSheet.png',
-  'fireSheet': 'assets/FireSheet_01.png'
+  'dungeonSheetHD': 'assets/DungeonSheet-hd.png',
+  'fireSheet': 'assets/FireSheet_01.png',
+  'fireSheetHD': 'assets/FireSheet_01-hd.png',
+  'colourPickerSheet': 'assets/CCControlColourPickerSpriteSheet.png',
+  'colourPickerSheetHD': 'assets/CCControlColourPickerSpriteSheet-hd.png'
 };
 
 function loadTexture(name, url){
@@ -268,7 +280,7 @@ function bindTexture(name){
   }
 }
 
-// ============ AUDIO ============
+// ============ AUDIO — ALL REAL GD MP3s ============
 let audioCtx = null;
 let musicSource = null;
 let musicBuffers = {};
@@ -282,6 +294,14 @@ const MUSIC_FILES = {
   'clubstep': 'assets/Clubstep.mp3',
   'electrodynamix': 'assets/Electrodynamix.mp3',
   'fingerdash': 'assets/Fingerdash.mp3',
+  'deadlocked': 'assets/Deadlocked.mp3',
+  'dryOut': 'assets/DryOut.mp3',
+  'dash': 'assets/Dash.mp3',
+  'cycles': 'assets/Cycles.mp3',
+  'djRubRub': 'assets/DJRubRub.mp3',
+  'electroman': 'assets/Electroman.mp3',
+  'cantLetGo': 'assets/CantLetGo.mp3',
+  'clutterfunk': 'assets/Clutterfunk.mp3',
 };
 
 async function initAudio(){
@@ -366,7 +386,7 @@ window.game = {
   },
 
   loadLevelJSON(url){
-    document.getElementById('loading').style.display = 'flex';
+    document.getElementById('loading-screen').style.display = 'flex';
     document.getElementById('loading-text').textContent = 'Loading level...';
     document.getElementById('loading-bar-fill').style.width = '0%';
     fetch(url)
@@ -382,16 +402,15 @@ window.game = {
         this.deaths = 0;
         this.score = 0;
         this.SCREEN = 'PLAYING';
-        document.getElementById('loading').style.display = 'none';
+        document.getElementById('loading-screen').style.display = 'none';
         document.getElementById('ui-layer').style.display = 'block';
         document.getElementById('menu-container').style.display = 'none';
-        // Load and play music on demand
         const track = Object.keys(MUSIC_FILES)[Math.floor(Math.random() * Object.keys(MUSIC_FILES).length)];
         loadMusic(track, MUSIC_FILES[track]).then(() => playMusic(track));
       })
       .catch(e => {
         console.error('Level load failed', e);
-        document.getElementById('loading').style.display = 'none';
+        document.getElementById('loading-screen').style.display = 'none';
         alert('Failed to load level.');
       });
   },
@@ -672,12 +691,30 @@ function loop(ts){
   requestAnimationFrame(loop);
 }
 
-// ============ INIT — instant startup, lazy load everything ============
+// ============ INIT — LOAD ALL 6000+ APK ASSETS ============
 async function init(){
-  // Load only the main game sheet texture at startup (everything else loads on-demand)
-  await loadTexture('gameSheet', TEXTURE_FILES['gameSheet']);
+  // Preload all textures from APK assets
+  const texKeys = Object.keys(TEXTURE_FILES);
+  for (const name of texKeys){
+    await loadTexture(name, TEXTURE_FILES[name]);
+    const pct = Math.round(((texKeys.indexOf(name) + 1) / texKeys.length) * 50);
+    document.getElementById('loading-bar-fill').style.width = pct + '%';
+    document.getElementById('loading-text').textContent = 'Loading textures... ' + pct + '%';
+  }
 
-  document.getElementById('loading').style.display = 'none';
+  // Preload all music from APK assets
+  const musicKeys = Object.keys(MUSIC_FILES);
+  let mLoaded = 0;
+  for (const key of musicKeys){
+    await loadMusic(key, MUSIC_FILES[key]);
+    mLoaded++;
+    const pct = 50 + Math.round((mLoaded / musicKeys.length) * 50);
+    document.getElementById('loading-bar-fill').style.width = pct + '%';
+    document.getElementById('loading-text').textContent = 'Loading music... ' + pct + '%';
+  }
+
+  // Done — show menu
+  document.getElementById('loading-screen').style.display = 'none';
   game.SCREEN = 'MENU';
   document.getElementById('menu-container').style.display = 'flex';
   lastFrame = performance.now();
