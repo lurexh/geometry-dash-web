@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+<title>Geometry Dash Web — Port by Anklebiter</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; touch-action: none; font-family: 'Courier New', monospace; }
+  #game-container { position: relative; width: 100vw; height: 100vh; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  canvas#game { display: block; width: 100vw; height: 100vh; background: #000; }
+  #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+  #fps-counter { position: absolute; top: 8px; left: 8px; color: #00ff00; font-size: 14px; z-index: 101; text-shadow: 0 0 4px #000; }
+  #progress-text { position: absolute; top: 8px; right: 8px; color: #00ff00; font-size: 14px; z-index: 101; text-shadow: 0 0 4px #000; }
+  #death-count { position: absolute; bottom: 8px; left: 8px; color: #ff4444; font-size: 14px; z-index: 101; text-shadow: 0 0 4px #000; }
+  #practice-mode { position: absolute; bottom: 8px; right: 8px; color: #ffff00; font-size: 14px; z-index: 101; text-shadow: 0 0 4px #000; }
+  #anklebiter-btn { position: absolute; bottom: 16px; right: 16px; padding: 10px 20px; background: #00ff00; color: #000; border: none; font-family: 'Courier New', monospace; font-weight: bold; font-size: 13px; cursor: pointer; z-index: 1000; border-radius: 4px; box-shadow: 0 0 12px #00ff00; text-transform: uppercase; pointer-events: auto; }
+  #anklebiter-btn:hover { background: #66ff66; box-shadow: 0 0 20px #00ff00; }
+  #anklebiter-panel { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #0a0a0a; border: 2px solid #00ff00; padding: 28px; color: #00ff00; z-index: 10001; text-align: center; box-shadow: 0 0 25px #00ff00; max-width: 92vw; max-height: 92vh; overflow-y: auto; display: none; pointer-events: auto; }
+  #anklebiter-panel h2 { margin: 0 0 14px 0; font-size: 22px; }
+  #anklebiter-panel p { margin: 0 0 20px 0; font-size: 15px; line-height: 1.5; }
+  #anklebiter-close { padding: 10px 20px; background: #00ff00; color: #000; border: none; font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer; border-radius: 4px; }
+  #anklebiter-close:hover { background: #66ff66; }
+  #loading-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; color: #00ff00; font-family: 'Courier New', monospace; }
+  #loading-bar-bg { width: 300px; height: 6px; background: #1a1a1a; border: 1px solid #333; margin-top: 16px; border-radius: 3px; overflow: hidden; }
+  #loading-bar-fill { width: 0%; height: 100%; background: #00ff00; transition: width 0.05s; }
+  .hidden { display: none !important; }
+  @media (max-width: 768px) {
+    #anklebiter-btn { bottom: 10px; right: 10px; padding: 8px 16px; font-size: 12px; }
+    #anklebiter-panel { padding: 20px; margin: 8px; }
+    canvas#game { image-rendering: pixelated; }
+  }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <canvas id="game"></canvas>
+  <div id="ui-layer">
+    <div id="fps-counter">FPS: --</div>
+    <div id="progress-text">0%</div>
+    <div id="death-count">Deaths: 0</div>
+    <div id="practice-mode">PRACTICE: OFF</div>
+    <button id="anklebiter-btn">PORT BY ANKLEBITER</button>
+  </div>
+  <div id="anklebiter-panel">
+    <h2>PORT BY ANKLEBITER</h2>
+    <p>This port was made by Anklebiter (Christian), this project took 2 months so please share it!</p>
+    <button id="anklebiter-close">Close</button>
+  </div>
+  <div id="loading-screen">
+    <div>Loading Geometry Dash Web...</div>
+    <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
+  </div>
+</div>
+
+<script>
+/* ========================================================================
+   GEOMETRY DASH WEB PORT — Optimized for 100fps on low-end devices
+   Assets extracted from com.robtopx.geometryjump APK
+   ======================================================================== */
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+const fpsEl = document.getElementById('fps-counter');
+const progressEl = document.getElementById('progress-text');
+const deathsEl = document.getElementById('death-count');
+const loadingScreen = document.getElementById('loading-screen');
+const loadingBar = document.getElementById('loading-bar-fill');
+
+// Resize canvas to fill viewport
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ============ INPUT ============
+let jumpPressed = false;
+let lastJumpTime = 0;
+const JUMP_COOLDOWN = 120; // ms
+
+function onJump() {
+  const now = Date.now();
+  if (now - lastJumpTime < JUMP_COOLDOWN) return;
+  lastJumpTime = now;
+  jumpPressed = true;
+}
+
+window.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') onJump(); });
+window.addEventListener('mousedown', onJump);
+window.addEventListener('touchstart', e => { e.preventDefault(); onJump(); }, { passive: false });
+
+// ============ ASSETS ============
+const ASSETS_DIR = '/sdcard/webport_projects/gd_re/assets/assets';
+const IMG = {};
+const AUDIO = {};
+let assetsLoaded = 0;
+const totalAssets = 30; // estimated
+
+function loadImage(name, path) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { IMG[name] = img; assetsLoaded++; updateLoading(); resolve(); };
+    img.onerror = () => { assetsLoaded++; updateLoading(); resolve(); };
+    img.src = path;
+  });
+}
+
+function loadAudio(name, path) {
+  return new Promise((resolve) => {
+    const audio = new Audio(path);
+    audio.canplaythrough = () => { AUDIO[name] = audio; assetsLoaded++; updateLoading(); resolve(); };
+    audio.onerror = () => { assetsLoaded++; updateLoading(); resolve(); };
+    audio.preload = 'auto';
+  });
+}
+
+function updateLoading() {
+  const pct = Math.round((assetsLoaded / totalAssets) * 100);
+  loadingBar.style.width = pct + '%';
+  if (assetsLoaded >= totalAssets) {
+    setTimeout(() => { loadingScreen.classList.add('hidden'); startGame(); }, 300);
+  }
+}
+
+// Load core sprite sheets
+const spriteSheets = [
+  ['gameSheet', 'GJ_GameSheet.png'],
+  ['gameSheetHD', 'GJ_GameSheet-hd.png'],
+  ['gameSheet02', 'GJ_GameSheet02.png'],
+  ['gameSheet02HD', 'GJ_GameSheet02-hd.png'],
+  ['gameSheet03', 'GJ_GameSheet03.png'],
+  ['gameSheet03HD', 'GJ_GameSheet03-hd.png'],
+  ['gameSheet04', 'GJ_GameSheet04.png'],
+  ['gameSheet04HD', 'GJ_GameSheet04-hd.png'],
+  ['dungeonSheet', 'DungeonSheet.png'],
+  ['dungeonSheetHD', 'DungeonSheet-hd.png'],
+  ['fireSheet', 'FireSheet_01.png'],
+  ['fireSheetHD', 'FireSheet_01-hd.png'],
+];
+
+const musicTracks = [
+  ['backOnTrack', 'BackOnTrack.mp3'],
+  ['baseAfterBase', 'BaseAfterBase.mp3'],
+  ['blastProcessing', 'BlastProcessing.mp3'],
+  ['clubstep', 'Clubstep.mp3'],
+  ['electrodynamix', 'Electrodynamix.mp3'],
+  ['fingerdash', 'Fingerdash.mp3'],
+];
+
+async function loadAssets() {
+  for (const [name, file] of spriteSheets) await loadImage(name, `${ASSETS_DIR}/${file}`);
+  for (const [name, file] of musicTracks) await loadAudio(name, `${ASSETS_DIR}/${file}`);
+  // Load level data via fetch
+  for (let i = 1; i <= 5; i++) {
+    try {
+      const resp = await fetch(`/sdcard/webport_projects/gd_levels_json/${i}.json`);
+      if (resp.ok) IMG['level' + i] = await resp.json();
+    } catch(e) {}
+  }
+}
+
+// ============ GAME CONSTANTS ============
+const GRAVITY = 0.45;
+const JUMP_FORCE = -7.2;
+const MAX_FALL_SPEED = 12;
+const GROUND_Y = canvas.height * 0.75;
+const PLAYER_SIZE = 30;
+const SCROLL_SPEED = 7;
+const TARGET_FPS = 100;
+const FRAME_TIME = 1000 / TARGET_FPS;
+
+// ============ GAME STATE ============
+let player = { x: 100, y: GROUND_Y - PLAYER_SIZE, vx: 0, vy: 0, onGround: false, rotation: 0, size: PLAYER_SIZE, color: '#00ff00', dead: false };
+let obstacles = [];
+let particles = [];
+let cameraX = 0;
+let levelProgress = 0;
+let deaths = 0;
+let score = 0;
+let lastTime = 0;
+let accumulator = 0;
+let gameRunning = true;
+let practiceMode = false;
+let currentLevel = null;
+let levelObjects = [];
+let levelIndex = 0;
+let music = null;
+
+// Parse GD level object fields
+function parseGDObject(obj) {
+  // GD level format: key-value pairs where keys are property IDs
+  // Common property IDs: 1=type, 2=X, 3=Y, 7=rotation, 8=scale, 9=color, 10=?, 29=group
+  const result = {
+    type: obj.type || 1,
+    x: obj[2] !== undefined ? obj[2] : 0,
+    y: obj[3] !== undefined ? obj[3] : 0,
+    rot: obj[7] !== undefined ? obj[7] : 0,
+    scale: obj[8] !== undefined ? obj[8] : 1,
+    color: obj[9] !== undefined ? obj[9] : 255,
+    group: obj[29] !== undefined ? obj[29] : 0,
+    raw: obj
+  };
+  return result;
+}
+
+function loadLevel(levelNum) {
+  fetch(`/sdcard/webport_projects/gd_levels_json/${levelNum}.json`)
+    .then(r => r.json())
+    .then(data => {
+      currentLevel = data;
+      levelObjects = data.objects.map(parseGDObject).sort((a, b) => a.x - b.x);
+      levelIndex = 0;
+      cameraX = 0;
+      obstacles = [];
+      player.x = 100;
+      player.y = GROUND_Y - PLAYER_SIZE;
+      player.vy = 0;
+      player.dead = false;
+      deaths = 0;
+      deathsEl.textContent = 'Deaths: 0';
+      progressEl.textContent = '0%';
+      gameRunning = true;
+      // Start music
+      const track = musicTracks[levelNum % musicTracks.length][0];
+      if (AUDIO[track]) { music = AUDIO[track]; music.currentTime = 0; music.play().catch(()=>{}); }
+    })
+    .catch(e => {
+      console.error('Failed to load level', e);
+      // Fallback: generate a simple level
+      generateFallbackLevel();
+    });
+}
+
+function generateFallbackLevel() {
+  levelObjects = [];
+  for (let i = 0; i < 200; i++) {
+    const x = 200 + i * 120;
+    const type = i % 5 === 0 ? 2 : 1; // spike or block
+    levelObjects.push({ type: type, x: x, y: GROUND_Y - PLAYER_SIZE - (type === 2 ? 0 : 0), rot: 0, scale: 1, color: 255, group: 0 });
+  }
+  currentLevel = { objects: levelObjects };
+  gameRunning = true;
+}
+
+// ============ PHYSICS ============
+function updatePlayer(dt) {
+  if (player.dead) return;
+
+  // Apply gravity
+  player.vy += GRAVITY;
+  if (player.vy > MAX_FALL_SPEED) player.vy = MAX_FALL_SPEED;
+
+  // Jump
+  if (jumpPressed && player.onGround) {
+    player.vy = JUMP_FORCE;
+    player.onGround = false;
+    jumpPressed = false;
+    // Jump particle
+    for (let i = 0; i < 4; i++) {
+      particles.push({ x: player.x + PLAYER_SIZE/2, y: player.y + PLAYER_SIZE, vx: (Math.random()-0.5)*4, vy: Math.random()*2, life: 1.0, color: '#00ff00' });
+    }
+  }
+
+  // Apply velocity
+  player.y += player.vy;
+
+  // Ground collision
+  const groundY = GROUND_Y - PLAYER_SIZE;
+  if (player.y > groundY) {
+    player.y = groundY;
+    player.vy = 0;
+    player.onGround = true;
+  }
+
+  // Rotation based on velocity
+  player.rotation += player.vy * 0.5;
+
+  // Screen boundary
+  if (player.x < 0) { player.x = 0; player.vx = 0; }
+  if (player.x + PLAYER_SIZE > canvas.width) { player.x = canvas.width - PLAYER_SIZE; player.vx = 0; }
+}
+
+function updateObstacles(dt) {
+  // Move camera forward
+  cameraX += SCROLL_SPEED;
+  levelProgress = Math.min(100, Math.round((cameraX / 20000) * 100));
+  progressEl.textContent = levelProgress + '%';
+
+  // Spawn obstacles from level data
+  while (levelIndex < levelObjects.length && levelObjects[levelObjects.length - 1].x - cameraX < canvas.width + 400) {
+    const obj = levelObjects[levelIndex];
+    const worldX = obj.x;
+    if (worldX > cameraX - 100 && worldX < cameraX + canvas.width + 400) {
+      obstacles.push({
+        x: worldX - cameraX,
+        y: obj.y !== undefined ? obj.y : GROUND_Y - PLAYER_SIZE,
+        type: obj.type,
+        w: PLAYER_SIZE,
+        h: PLAYER_SIZE,
+        rot: obj.rot,
+        color: obj.color,
+        active: true
+      });
+    }
+    levelIndex++;
+  }
+
+  // Update and cull obstacles
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const ob = obstacles[i];
+    ob.x -= SCROLL_SPEED;
+    if (ob.x + ob.w < -100) { obstacles.splice(i, 1); continue; }
+
+    // Collision detection (AABB)
+    if (!player.dead && rectIntersect(player, ob)) {
+      player.dead = true;
+      deaths++;
+      deathsEl.textContent = 'Deaths: ' + deaths;
+      // Death particles
+      for (let i = 0; i < 12; i++) {
+        particles.push({ x: player.x + PLAYER_SIZE/2, y: player.y + PLAYER_SIZE/2, vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8, life: 1.0, color: '#ff4444' });
+      }
+      if (!practiceMode) {
+        setTimeout(() => { player.dead = false; player.y = GROUND_Y - PLAYER_SIZE; player.vy = 0; cameraX = Math.max(0, cameraX - 200); obstacles = []; levelIndex = Math.max(0, levelIndex - 30); }, 800);
+      }
+    }
+  }
+}
+
+function rectIntersect(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.02;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// ============ RENDERING ============
+function drawPlayer() {
+  if (player.dead && Math.floor(Date.now() / 100) % 2 === 0) return; // Flash effect
+  ctx.save();
+  ctx.translate(player.x + PLAYER_SIZE/2, player.y + PLAYER_SIZE/2);
+  ctx.rotate(player.rotation * Math.PI / 180);
+  ctx.fillStyle = player.color;
+  ctx.fillRect(-PLAYER_SIZE/2, -PLAYER_SIZE/2, PLAYER_SIZE, PLAYER_SIZE);
+  // Eyes
+  ctx.fillStyle = '#000';
+  ctx.fillRect(PLAYER_SIZE/4 - 4, -PLAYER_SIZE/4 - 2, 4, 4);
+  ctx.restore();
+}
+
+function drawObstacles() {
+  for (const ob of obstacles) {
+    ctx.save();
+    ctx.translate(ob.x + ob.w/2, ob.y + ob.h/2);
+    ctx.rotate(ob.rot * Math.PI / 180);
+    ctx.fillStyle = ob.color === 255 ? '#00ff00' : `hsl(${(ob.color * 3.6) % 360}, 100%, 50%)`;
+    if (ob.type === 2) {
+      // Spike
+      ctx.beginPath();
+      ctx.moveTo(-ob.w/2, ob.h/2);
+      ctx.lineTo(0, -ob.h/2);
+      ctx.lineTo(ob.w/2, ob.h/2);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillRect(-ob.w/2, -ob.h/2, ob.w, ob.h);
+    }
+    ctx.restore();
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    ctx.globalAlpha = 1.0;
+  }
+}
+
+function draw() {
+  // Clear
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Ground
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(canvas.width, GROUND_Y);
+  ctx.stroke();
+
+  if (gameRunning && !player.dead) {
+    drawPlayer();
+  }
+  drawObstacles();
+  drawParticles();
+
+  if (player.dead) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ff4444';
+    ctx.font = '32px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('CRASHED', canvas.width/2, canvas.height/2);
+    ctx.font = '16px Courier New';
+    ctx.fillText('Tap to respawn', canvas.width/2, canvas.height/2 + 40);
+  }
+}
+
+// ============ MAIN LOOP ============
+let lastFrameTime = 0;
+let frameCount = 0;
+let fpsLastTime = 0;
+
+function gameLoop(timestamp) {
+  if (!gameRunning && !player.dead) return;
+
+  const dt = timestamp - lastFrameTime;
+  lastFrameTime = timestamp;
+
+  // Fixed timestep for physics
+  accumulator += dt;
+  while (accumulator >= FRAME_TIME) {
+    updatePlayer(FRAME_TIME / 1000);
+    updateObstacles(FRAME_TIME / 1000);
+    updateParticles(FRAME_TIME / 1000);
+    accumulator -= FRAME_TIME;
+  }
+
+  draw();
+
+  // FPS counter
+  frameCount++;
+  if (timestamp - fpsLastTime >= 1000) {
+    fpsEl.textContent = 'FPS: ' + frameCount;
+    frameCount = 0;
+    fpsLastTime = timestamp;
+  }
+
+  jumpPressed = false; // Reset jump input
+
+  if (gameRunning || player.dead) {
+    requestAnimationFrame(gameLoop);
+  }
+}
+
+function startGame() {
+  loadLevel(1);
+  lastFrameTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+// Respawn on click when dead
+window.addEventListener('mousedown', e => {
+  if (player.dead && e.target.id !== 'anklebiter-btn' && e.target.id !== 'anklebiter-close') {
+    player.dead = false;
+    player.y = GROUND_Y - PLAYER_SIZE;
+    player.vy = 0;
+    cameraX = Math.max(0, cameraX - 300);
+    obstacles = [];
+  }
+});
+
+// ============ ANKLEBITER CREDIT ============
+const anklebiterBtn = document.getElementById('anklebiter-btn');
+const anklebiterPanel = document.getElementById('anklebiter-panel');
+const anklebiterClose = document.getElementById('anklebiter-close');
+
+anklebiterBtn.addEventListener('click', () => {
+  anklebiterPanel.style.display = 'block';
+  anklebiterBtn.style.display = 'none';
+});
+anklebiterClose.addEventListener('click', () => {
+  anklebiterPanel.style.display = 'none';
+  anklebiterBtn.style.display = 'block';
+});
+
+// Start loading
+loadAssets();
+</script>
+</body>
+</html>
