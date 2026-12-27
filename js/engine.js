@@ -3,10 +3,19 @@
   const GDR = (window.GDR = window.GDR || {});
 
   // ---- physics constants (units: 30 per block, y up) ----
-  const GRAV = 0.876;         // per frame^2 at 60Hz
-  const JUMP = 11.18;
-  const TERM = 15;
-  const SPEEDS = [4.154, 5.193, 6.752, 8.310, 9.870]; // u/frame: 0.5x,1x,2x,3x,4x
+  // Verified against libcocos2dcpp.so PlayerObject::updateTimeMod @0x62e048
+  // [speedIndex]: timeMod, base speed, gravity, jump velocity (per frame @60fps)
+  const SPEED_DATA = [
+    { mult: 0.7, base: 5.980002, grav: 0.940199, jump: 10.620032 }, // slow
+    { mult: 0.9, base: 5.7700019, grav: 0.958199, jump: 11.180032 }, // normal
+    { mult: 1.1, base: 5.870002, grav: 0.957199, jump: 11.420032 }, // fast
+    { mult: 1.3, base: 6.000002, grav: 0.961199, jump: 11.230032 }, // faster
+    { mult: 1.6, base: 6.000002, grav: 0.961199, jump: 11.230032 }, // fastest
+  ];
+  const GRAV = 0.958199;      // normal-speed gravity per frame^2 at 60Hz
+  const JUMP = 11.180032;     // normal-speed jump velocity
+  const TERM = 15;            // terminal velocity +/-15 (updateJump @0x634c40)
+  const SPEEDS = SPEED_DATA.map((d) => +(d.mult * d.base).toFixed(6));
   const SIZE_MINI = 0.6;
   const VIEW_H = 320;
   const ANCHOR_X = 0.30;
@@ -324,7 +333,9 @@
       this._handleEvents(oldX);
       if (this.dead) return;
 
-      const spd = SPEEDS[this.speed];
+      const sd = SPEED_DATA[this.speed] || SPEED_DATA[1];
+      const GRAV = sd.grav, JUMP = sd.jump;
+      const spd = +(sd.mult * sd.base).toFixed(6);
       let vx = spd, vy = this.vy;
       const g = this.gdir;
       const sz = this.size;
@@ -381,7 +392,8 @@
           break;
         }
       }
-      this.vy = vy;
+      // setYVelocity @0x622ad0 rounds Y velocity to the nearest 0.001
+      this.vy = Math.round(vy * 1000) / 1000;
 
       const half = 15 * sz;
       const isWave = this.mode === 'wave';
@@ -773,5 +785,5 @@
   }
 
   GDR.Game = Game;
-  GDR.PHYS = { GRAV, JUMP, TERM, SPEEDS };
+  GDR.PHYS = { GRAV, JUMP, TERM, SPEEDS, SPEED_DATA };
 })();

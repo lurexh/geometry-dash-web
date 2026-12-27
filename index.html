@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Geometry Dash — Web Port by Anklebiter</title>
+<title>Geometry Dash 2.2 — Web Port by Anklebiter</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
   html,body { width:100%; height:100%; overflow:hidden; background:#000; touch-action:none; font-family:'Trebuchet MS',Arial,sans-serif; color:#fff; }
@@ -22,30 +22,33 @@
 
   /* ---------- SCREENS ---------- */
   .screen { position:absolute; inset:0; z-index:2000; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  #menu { background:radial-gradient(circle at 50% 35%, #1b6bff 0%, #0a2fa8 55%, #041550 100%); }
-  #menu .menu-bg { position:absolute; left:0; right:0; bottom:0; height:34%; background:linear-gradient(#0a3fd6,#06206e); border-top:3px solid #fff; box-shadow:0 -4px 24px #00aaff55; }
-  #menu .content { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:10px; padding:10px; }
-  #menu-logo { width:min(76vw,620px); filter:drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+  #menu { background:#0b3bd6; display:block; }
+  #menu-cv { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
   .gd-btn { border:none; background:none; padding:0; cursor:pointer; display:block; }
   .gd-btn img, .gd-btn canvas { display:block; }
   .gd-btn:active { transform:scale(.96); }
-  #menu-play { width:min(46vw,300px); margin-top:2vh; }
-  #menu-play img { width:100%; height:auto; }
-  #menu-credit-btn { margin-top:6px; }
-  #menu-custom { display:flex; gap:6px; margin-top:4px; align-items:center; flex-wrap:wrap; justify-content:center; max-width:94vw; }
-  #menu-custom input { width:min(56vw,330px); padding:9px 12px; border-radius:10px; border:2px solid #ffffff90; background:#00000070; color:#fff; font-size:13px; outline:none; user-select:text; -webkit-user-select:text; }
-  #menu-custom button { padding:9px 14px; border-radius:10px; border:2px solid #fff; background:#00b32a; color:#fff; font-weight:bold; font-size:13px; cursor:pointer; }
-  #menu-hint { position:absolute; bottom:7px; font-size:11px; color:#ffffff88; z-index:3; text-align:center; width:100%; }
 
-  /* ---------- CREDITS ---------- */
-  #credits { position:absolute; inset:0; z-index:3500; display:flex; align-items:center; justify-content:center; background:#000a; }
+  /* ---------- PANELS / OVERLAYS ---------- */
+  .overlay { position:absolute; inset:0; z-index:3000; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,20,.72); }
+  .gd-panel { background:linear-gradient(#1a5cff,#0b2fa0); border:3px solid #fff; border-radius:16px; padding:22px 24px; max-width:92vw; max-height:88vh; overflow-y:auto; text-align:center; box-shadow:0 0 40px #000; display:flex; flex-direction:column; align-items:center; }
+  #info-title { max-width:80vw; height:auto; }
+  #info-body { margin-top:14px; font-size:16px; line-height:1.55; max-width:460px; color:#fff; text-shadow:0 2px 2px #0008; }
+  #info-body b { color:#ffe14a; }
+  .panel-btn { margin-top:18px; padding:10px 26px; border-radius:12px; border:2px solid #fff; background:#00c400; color:#fff; font-weight:bold; font-size:16px; cursor:pointer; box-shadow:0 4px 0 #006b00; text-shadow:0 1px 2px #0008; }
+  .panel-btn:active { transform:translateY(3px); box-shadow:0 1px 0 #006b00; }
+  #credits { z-index:3500; }
   #credits-box { background:linear-gradient(#1a5cff,#0b2fa0); border:3px solid #fff; border-radius:16px; padding:26px 22px; max-width:88vw; text-align:center; box-shadow:0 0 40px #000; }
   #credits-box p { margin-top:14px; font-size:16px; line-height:1.5; max-width:420px; }
-  .panel-btn { margin-top:18px; padding:10px 26px; border-radius:12px; border:2px solid #fff; background:#00c400; color:#fff; font-weight:bold; font-size:16px; cursor:pointer; box-shadow:0 4px 0 #006b00; }
+  #credits-ver { margin-top:10px !important; font-size:12px !important; color:#cfe0ff; }
 
   /* ---------- LEVEL SELECT ---------- */
   #levels { background:radial-gradient(circle at 50% 40%, #2a7dff 0%, #0c34b0 60%, #051a66 100%); justify-content:flex-start; overflow:hidden; }
-  #levels-head { width:100%; display:flex; align-items:center; justify-content:space-between; padding:10px 14px 6px; z-index:2; }
+  #levels-head { width:100%; display:flex; align-items:center; justify-content:space-between; padding:10px 14px 6px; z-index:2; gap:8px; }
+  #levels-back { flex:none; }
+  #back-img { width:42px; height:42px; }
+  #levels-title { flex:1; max-width:52vw; height:auto; }
+  #levels-custom { padding:8px 14px; border-radius:10px; border:2px solid #fff; background:#00b32a; color:#fff; font-weight:bold; font-size:13px; cursor:pointer; box-shadow:0 3px 0 #006b00; text-shadow:0 1px 2px #0008; flex:none; }
+  #levels-custom:active { transform:translateY(3px); box-shadow:none; }
   #levels-scroll { width:100%; flex:1; overflow-y:auto; padding:6px 10px 30px; -webkit-overflow-scrolling:touch; display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-content:flex-start; z-index:2; }
   .lvl-card { width:min(88vw,330px); border-radius:14px; border:3px solid #fff; background:linear-gradient(#1e63ff,#0d2e9a); padding:10px 12px; display:flex; align-items:center; gap:10px; cursor:pointer; box-shadow:0 5px 0 #061a5c; }
   .lvl-card:active { transform:translateY(3px); box-shadow:0 2px 0 #061a5c; }
@@ -57,6 +60,9 @@
   .lvl-card .meta img { width:15px; height:15px; vertical-align:-2px; }
   .lvl-card .prog { font-size:13px; font-weight:bold; color:#ffe14a; }
   .bonus-h { width:100%; text-align:center; font-weight:bold; font-size:14px; margin-top:10px; color:#bfe0ff; letter-spacing:1px; }
+  .custom-row { display:flex; gap:8px; margin-top:14px; align-items:center; flex-wrap:wrap; justify-content:center; max-width:92vw; }
+  .custom-row input { width:min(64vw,340px); padding:10px 12px; border-radius:10px; border:2px solid #ffffff90; background:#00000070; color:#fff; font-size:13px; outline:none; user-select:text; -webkit-user-select:text; }
+  .custom-row .panel-btn { margin-top:0; }
 
   /* ---------- GAME ---------- */
   #gamewrap { position:absolute; inset:0; background:#000; z-index:1000; }
@@ -71,50 +77,45 @@
   #coins-hud img.got { opacity:1; filter:drop-shadow(0 0 5px #ffd700); }
   #pause-btn { position:absolute; top:6px; right:8px; width:42px; height:42px; pointer-events:auto; cursor:pointer; z-index:1300; }
   #pause-btn img { width:100%; height:100%; }
-  #back-img { width:42px; height:42px; }
   #bigmsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:1250; }
   #bigmsg canvas { max-width:80vw; height:auto; }
-
-  .overlay { position:absolute; inset:0; z-index:3000; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,20,.72); }
-  .overlay .row { display:flex; gap:16px; margin-top:22px; flex-wrap:wrap; justify-content:center; }
   #complete { background:rgba(0,10,60,.82); }
   #complete-stats { margin-top:16px; display:flex; gap:18px; align-items:center; font-size:15px; }
   #complete-stats img { width:22px; height:22px; vertical-align:-4px; }
+  .overlay .row { display:flex; gap:16px; margin-top:22px; flex-wrap:wrap; justify-content:center; }
   .rot-hint { position:absolute; bottom:6px; right:10px; font-size:11px; color:#fff8; z-index:1500; }
 </style>
 </head>
 <body>
 <div id="app">
-  <canvas id="gl" class="hidden"></canvas>
-
   <!-- LOADING SCREEN -->
   <div id="loading">
     <canvas id="load-logo"></canvas>
     <div id="load-bar-wrap"><div id="load-fill"></div></div>
     <div id="load-text">Loading assets... 0 / 0</div>
-    <div id="load-sub">Geometry Dash web port by Anklebiter</div>
+    <div id="load-sub">Geometry Dash 2.2 (v2.2.144) web port by Anklebiter</div>
   </div>
 
-  <!-- MAIN MENU -->
+  <!-- MAIN MENU (original MenuLayer layout, drawn with real sprites) -->
   <div id="menu" class="screen hidden">
-    <div class="menu-bg"></div>
-    <div class="content">
-      <canvas id="menu-logo"></canvas>
-      <button class="gd-btn" id="menu-play"><img id="play-img" alt="PLAY"></button>
-      <button class="gd-btn" id="menu-credit-btn"><canvas id="credit-btn-cv"></canvas></button>
-      <div id="menu-custom">
-        <input id="custom-in" placeholder="Paste GD level string or JSON URL" autocomplete="off" spellcheck="false">
-        <button id="custom-go">LOAD</button>
-      </div>
+    <canvas id="menu-cv"></canvas>
+  </div>
+
+  <!-- INFO PANEL -->
+  <div id="info" class="overlay hidden">
+    <div class="gd-panel">
+      <canvas id="info-title"></canvas>
+      <div id="info-body"></div>
+      <button class="panel-btn" id="info-close">OK</button>
     </div>
-    <div id="menu-hint">PC: SPACE / UP / CLICK = jump &nbsp;•&nbsp; R = restart &nbsp;•&nbsp; ESC = pause &nbsp;•&nbsp; Mobile: tap</div>
   </div>
 
   <!-- CREDITS -->
-  <div id="credits" class="hidden">
+  <div id="credits" class="overlay hidden">
     <div id="credits-box">
       <canvas id="credits-title"></canvas>
       <p id="credits-text"></p>
+      <p id="credits-ver"></p>
       <button class="panel-btn" id="credits-close">CLOSE</button>
     </div>
   </div>
@@ -124,9 +125,21 @@
     <div id="levels-head">
       <button class="gd-btn" id="levels-back"><img id="back-img" alt="BACK"></button>
       <canvas id="levels-title"></canvas>
-      <div style="width:42px"></div>
+      <button id="levels-custom">CUSTOM</button>
     </div>
     <div id="levels-scroll"></div>
+  </div>
+
+  <!-- CUSTOM LEVEL -->
+  <div id="custom-modal" class="overlay hidden">
+    <div class="gd-panel">
+      <canvas id="custom-title"></canvas>
+      <div class="custom-row">
+        <input id="custom-in" placeholder="Paste GD level string or JSON URL" autocomplete="off" spellcheck="false">
+        <button class="panel-btn" id="custom-go">LOAD</button>
+      </div>
+      <button class="panel-btn" id="custom-cancel">CANCEL</button>
+    </div>
   </div>
 
   <!-- GAME -->

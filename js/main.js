@@ -364,6 +364,7 @@
       }
       game.render(r, dt);
     }
+    if (GDR.UI && GDR.UI.tickMenu) GDR.UI.tickMenu(t);
   }
 
   // ------------------------------------------------------------------
