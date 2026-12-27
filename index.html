@@ -2,726 +2,170 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=yes">
-<title>Geometry Dash Web — Port by Anklebiter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Geometry Dash — Web Port by Anklebiter</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; touch-action: none; font-family: 'Courier New', monospace; }
-  #game-container { position: relative; width: 100vw; height: 100vh; background: #000; display: block; overflow: hidden; }
-  canvas#game { display: block; width: 100vw; height: 100vh; background: #000; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#000; touch-action:none; font-family:'Trebuchet MS',Arial,sans-serif; color:#fff; }
+  #app { position:fixed; inset:0; background:#000; overflow:hidden; }
+  canvas { display:block; }
+  .hidden { display:none !important; }
+  canvas.bm { display:inline-block; vertical-align:middle; }
 
-  /* GD-style loading screen */
-  #loading-screen {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    z-index: 10000; color: #00ff00; font-family: 'Courier New', monospace;
-  }
-  #loading-title { font-size: 32px; margin-bottom: 40px; text-shadow: 0 0 10px #00ff00; }
-  #loading-bar-bg { width: 400px; height: 8px; background: #111; border: 2px solid #00ff00; border-radius: 4px; overflow: hidden; }
-  #loading-bar-fill { width: 0%; height: 100%; background: #00ff00; transition: width 0.02s; box-shadow: 0 0 10px #00ff00; }
-  #loading-text { margin-top: 20px; font-size: 16px; }
+  /* ---------- LOADING ---------- */
+  #loading { position:absolute; inset:0; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:5000; }
+  #load-logo { width:min(72vw,560px); height:auto; margin-bottom:4vh; image-rendering:auto; }
+  #load-bar-wrap { width:min(64vw,520px); height:22px; border:2px solid #fff; border-radius:12px; background:#111; overflow:hidden; box-shadow:0 0 12px rgba(255,255,255,.25); }
+  #load-fill { height:100%; width:0%; background:linear-gradient(#7dff4a,#00c400); box-shadow:0 0 10px #00ff44; transition:width .06s linear; }
+  #load-text { margin-top:14px; font-size:15px; color:#ddd; font-weight:bold; letter-spacing:.5px; }
+  #load-sub { margin-top:4px; font-size:11px; color:#777; }
 
-  /* UI overlay - gameplay only */
-  #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    pointer-events: none; z-index: 2000; display: none; }
-  #fps-counter { position: absolute; top: 8px; left: 8px; color: #00ff00; font-size: 12px;
-    z-index: 2100; pointer-events: auto; text-shadow: 0 0 4px #000; }
-  #hud { position: absolute; top: 8px; right: 8px; color: #00ff00;
-    font-family: 'Courier New', monospace; font-size: 14px; z-index: 2100; pointer-events: none;
-    text-shadow: 0 0 4px #000; line-height: 1.6; }
+  /* ---------- SCREENS ---------- */
+  .screen { position:absolute; inset:0; z-index:2000; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #menu { background:radial-gradient(circle at 50% 35%, #1b6bff 0%, #0a2fa8 55%, #041550 100%); }
+  #menu .menu-bg { position:absolute; left:0; right:0; bottom:0; height:34%; background:linear-gradient(#0a3fd6,#06206e); border-top:3px solid #fff; box-shadow:0 -4px 24px #00aaff55; }
+  #menu .content { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:10px; padding:10px; }
+  #menu-logo { width:min(76vw,620px); filter:drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+  .gd-btn { border:none; background:none; padding:0; cursor:pointer; display:block; }
+  .gd-btn img, .gd-btn canvas { display:block; }
+  .gd-btn:active { transform:scale(.96); }
+  #menu-play { width:min(46vw,300px); margin-top:2vh; }
+  #menu-play img { width:100%; height:auto; }
+  #menu-credit-btn { margin-top:6px; }
+  #menu-custom { display:flex; gap:6px; margin-top:4px; align-items:center; flex-wrap:wrap; justify-content:center; max-width:94vw; }
+  #menu-custom input { width:min(56vw,330px); padding:9px 12px; border-radius:10px; border:2px solid #ffffff90; background:#00000070; color:#fff; font-size:13px; outline:none; user-select:text; -webkit-user-select:text; }
+  #menu-custom button { padding:9px 14px; border-radius:10px; border:2px solid #fff; background:#00b32a; color:#fff; font-weight:bold; font-size:13px; cursor:pointer; }
+  #menu-hint { position:absolute; bottom:7px; font-size:11px; color:#ffffff88; z-index:3; text-align:center; width:100%; }
 
-  /* Main menu - covers screen */
-  #menu-container {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    z-index: 3000; pointer-events: auto;
-  }
-  #menu-title { color: #00ff00; font-size: 42px; font-weight: bold; margin-bottom: 8px;
-    text-shadow: 0 0 12px #00ff00; }
-  #menu-sub { color: #ffffff; font-size: 16px; margin-bottom: 40px; }
-  .menu-btn {
-    width: 240px; height: 48px; margin: 10px 0; background: #111; border: 2px solid #00ff00;
-    color: #00ff00; font-family: 'Courier New', monospace; font-weight: bold; font-size: 16px;
-    cursor: pointer; border-radius: 4px; box-shadow: 0 0 8px rgba(0,255,0,0.3);
-  }
-  .menu-btn:hover { background: #00ff00; color: #000; box-shadow: 0 0 20px #00ff00; }
-  .menu-btn:active { transform: scale(0.96); }
+  /* ---------- CREDITS ---------- */
+  #credits { position:absolute; inset:0; z-index:3500; display:flex; align-items:center; justify-content:center; background:#000a; }
+  #credits-box { background:linear-gradient(#1a5cff,#0b2fa0); border:3px solid #fff; border-radius:16px; padding:26px 22px; max-width:88vw; text-align:center; box-shadow:0 0 40px #000; }
+  #credits-box p { margin-top:14px; font-size:16px; line-height:1.5; max-width:420px; }
+  .panel-btn { margin-top:18px; padding:10px 26px; border-radius:12px; border:2px solid #fff; background:#00c400; color:#fff; font-weight:bold; font-size:16px; cursor:pointer; box-shadow:0 4px 0 #006b00; }
 
-  /* Level code input */
-  #level-code-input {
-    width: 260px; height: 40px; margin: 12px 0; background: #111; border: 2px solid #00ff00;
-    color: #00ff00; font-family: 'Courier New', monospace; font-size: 14px;
-    padding: 0 10px; border-radius: 4px; text-align: center;
-  }
-  #level-code-input::placeholder { color: #44ff44; }
+  /* ---------- LEVEL SELECT ---------- */
+  #levels { background:radial-gradient(circle at 50% 40%, #2a7dff 0%, #0c34b0 60%, #051a66 100%); justify-content:flex-start; overflow:hidden; }
+  #levels-head { width:100%; display:flex; align-items:center; justify-content:space-between; padding:10px 14px 6px; z-index:2; }
+  #levels-scroll { width:100%; flex:1; overflow-y:auto; padding:6px 10px 30px; -webkit-overflow-scrolling:touch; display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-content:flex-start; z-index:2; }
+  .lvl-card { width:min(88vw,330px); border-radius:14px; border:3px solid #fff; background:linear-gradient(#1e63ff,#0d2e9a); padding:10px 12px; display:flex; align-items:center; gap:10px; cursor:pointer; box-shadow:0 5px 0 #061a5c; }
+  .lvl-card:active { transform:translateY(3px); box-shadow:0 2px 0 #061a5c; }
+  .lvl-card.done { border-color:#7dff4a; }
+  .lvl-card img.diff { width:54px; height:54px; object-fit:contain; flex:none; filter:drop-shadow(0 2px 3px #0008); }
+  .lvl-card .info { flex:1; min-width:0; }
+  .lvl-card .nm { font-weight:bold; font-size:17px; text-shadow:0 1px 2px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lvl-card .meta { font-size:12px; color:#cfe0ff; display:flex; gap:10px; margin-top:3px; align-items:center; flex-wrap:wrap; }
+  .lvl-card .meta img { width:15px; height:15px; vertical-align:-2px; }
+  .lvl-card .prog { font-size:13px; font-weight:bold; color:#ffe14a; }
+  .bonus-h { width:100%; text-align:center; font-weight:bold; font-size:14px; margin-top:10px; color:#bfe0ff; letter-spacing:1px; }
 
-  /* Credits panel - centered popup */
-  #credits-panel {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    background: #0a0a0a; border: 2px solid #00ff00; padding: 30px; color: #00ff00;
-    z-index: 4000; text-align: center; box-shadow: 0 0 30px #00ff00; max-width: 90vw;
-    max-height: 90vh; overflow-y: auto; pointer-events: auto; display: none;
-  }
-  #credits-panel h2 { margin: 0 0 16px 0; font-size: 24px; }
-  #credits-panel p { margin: 0 0 22px 0; font-size: 16px; line-height: 1.5; }
-  #credits-close {
-    padding: 12px 24px; background: #00ff00; color: #000; border: none;
-    font-family: 'Courier New', monospace; font-weight: bold; cursor: pointer;
-    border-radius: 4px; box-shadow: 0 0 10px #00ff00;
-  }
-  #credits-close:hover { background: #66ff66; }
+  /* ---------- GAME ---------- */
+  #gamewrap { position:absolute; inset:0; background:#000; z-index:1000; }
+  #game { position:absolute; inset:0; width:100%; height:100%; }
+  #hud { position:absolute; inset:0; pointer-events:none; z-index:1200; }
+  #prog-wrap { position:absolute; top:8px; left:50%; transform:translateX(-50%); width:min(52vw,420px); height:20px; border:2px solid #fff; border-radius:10px; background:#0008; overflow:hidden; }
+  #prog-fill { height:100%; width:0%; background:linear-gradient(#7dff4a,#00c400); }
+  #prog-text { position:absolute; top:9px; left:50%; transform:translateX(-50%); font-size:12px; font-weight:bold; text-shadow:0 1px 2px #000, 0 0 4px #000; line-height:18px; }
+  #attempts { position:absolute; top:34px; left:50%; transform:translateX(-50%); font-size:12px; font-weight:bold; text-shadow:0 1px 2px #000; opacity:.9; }
+  #coins-hud { position:absolute; top:8px; left:10px; display:flex; gap:5px; }
+  #coins-hud img { width:26px; height:26px; opacity:.35; }
+  #coins-hud img.got { opacity:1; filter:drop-shadow(0 0 5px #ffd700); }
+  #pause-btn { position:absolute; top:6px; right:8px; width:42px; height:42px; pointer-events:auto; cursor:pointer; z-index:1300; }
+  #pause-btn img { width:100%; height:100%; }
+  #back-img { width:42px; height:42px; }
+  #bigmsg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:1250; }
+  #bigmsg canvas { max-width:80vw; height:auto; }
 
-  /* Death overlay */
-  #death-overlay {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(0,0,0,0.6); display: none; flex-direction: column;
-    align-items: center; justify-content: center; z-index: 3500; pointer-events: auto;
-  }
-  #death-text { color: #ff4444; font-size: 36px; margin-bottom: 20px; text-shadow: 0 0 10px #ff4444; }
-  #death-btn {
-    padding: 14px 28px; background: #ff4444; color: #000; border: none;
-    font-family: 'Courier New', monospace; font-weight: bold; font-size: 16px;
-    cursor: pointer; border-radius: 4px; box-shadow: 0 0 15px #ff4444;
-  }
-  #death-btn:hover { background: #ff7777; }
-
-  .hidden { display: none !important; }
-  @media (max-width: 768px) {
-    canvas#game { image-rendering: pixelated; }
-    .menu-btn { width: 200px; height: 42px; font-size: 14px; }
-    #level-code-input { width: 200px; font-size: 12px; }
-    #loading-bar-bg { width: 280px; }
-  }
+  .overlay { position:absolute; inset:0; z-index:3000; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,20,.72); }
+  .overlay .row { display:flex; gap:16px; margin-top:22px; flex-wrap:wrap; justify-content:center; }
+  #complete { background:rgba(0,10,60,.82); }
+  #complete-stats { margin-top:16px; display:flex; gap:18px; align-items:center; font-size:15px; }
+  #complete-stats img { width:22px; height:22px; vertical-align:-4px; }
+  .rot-hint { position:absolute; bottom:6px; right:10px; font-size:11px; color:#fff8; z-index:1500; }
 </style>
 </head>
 <body>
-<div id="game-container">
-  <canvas id="game"></canvas>
+<div id="app">
+  <canvas id="gl" class="hidden"></canvas>
 
-  <!-- GD-style loading screen -->
-  <div id="loading-screen">
-    <div id="loading-title">GEOMETRY DASH</div>
-    <div id="loading-bar-bg"><div id="loading-bar-fill"></div></div>
-    <div id="loading-text">Loading assets...</div>
+  <!-- LOADING SCREEN -->
+  <div id="loading">
+    <canvas id="load-logo"></canvas>
+    <div id="load-bar-wrap"><div id="load-fill"></div></div>
+    <div id="load-text">Loading assets... 0 / 0</div>
+    <div id="load-sub">Geometry Dash web port by Anklebiter</div>
   </div>
 
-  <!-- Main menu -->
-  <div id="menu-container">
-    <div id="menu-title">GEOMETRY DASH</div>
-    <div id="menu-sub">WEB PORT by Anklebiter</div>
-    <button class="menu-btn" onclick="game.playLevel('levels/1.json')">PLAY</button>
-    <button class="menu-btn" onclick="game.showCredits()">PORT BY ANKLEBITER</button>
-    <input type="text" id="level-code-input" placeholder="Paste GD level code or URL">
-    <button class="menu-btn" onclick="game.loadCodeLevel()">LOAD CUSTOM LEVEL</button>
-    <div style="color:#666;font-size:12px;margin-top:16px;">
-      PC: SPACE/UP/W=Jump | P=Practice | R=Restart | ESC=Menu<br>
-      Mobile: Tap to jump
+  <!-- MAIN MENU -->
+  <div id="menu" class="screen hidden">
+    <div class="menu-bg"></div>
+    <div class="content">
+      <canvas id="menu-logo"></canvas>
+      <button class="gd-btn" id="menu-play"><img id="play-img" alt="PLAY"></button>
+      <button class="gd-btn" id="menu-credit-btn"><canvas id="credit-btn-cv"></canvas></button>
+      <div id="menu-custom">
+        <input id="custom-in" placeholder="Paste GD level string or JSON URL" autocomplete="off" spellcheck="false">
+        <button id="custom-go">LOAD</button>
+      </div>
+    </div>
+    <div id="menu-hint">PC: SPACE / UP / CLICK = jump &nbsp;•&nbsp; R = restart &nbsp;•&nbsp; ESC = pause &nbsp;•&nbsp; Mobile: tap</div>
+  </div>
+
+  <!-- CREDITS -->
+  <div id="credits" class="hidden">
+    <div id="credits-box">
+      <canvas id="credits-title"></canvas>
+      <p id="credits-text"></p>
+      <button class="panel-btn" id="credits-close">CLOSE</button>
     </div>
   </div>
 
-  <!-- UI overlay (gameplay only) -->
-  <div id="ui-layer">
-    <div id="fps-counter">FPS: --</div>
-    <div id="hud">Progress: 0%<br>Deaths: 0<br>Score: 0</div>
+  <!-- LEVEL SELECT -->
+  <div id="levels" class="screen hidden">
+    <div id="levels-head">
+      <button class="gd-btn" id="levels-back"><img id="back-img" alt="BACK"></button>
+      <canvas id="levels-title"></canvas>
+      <div style="width:42px"></div>
+    </div>
+    <div id="levels-scroll"></div>
   </div>
 
-  <!-- Credits panel -->
-  <div id="credits-panel">
-    <h2>PORT BY ANKLEBITER</h2>
-    <p>This port was made by Anklebiter (Christian), this project took 2 months so please share it!</p>
-    <button id="credits-close">CLOSE</button>
-  </div>
-
-  <!-- Death overlay -->
-  <div id="death-overlay">
-    <div id="death-text">CRASHED</div>
-    <button id="death-btn" onclick="game.respawn()">RESPAWN</button>
+  <!-- GAME -->
+  <div id="gamewrap" class="hidden">
+    <canvas id="game"></canvas>
+    <div id="hud">
+      <div id="coins-hud"></div>
+      <div id="prog-wrap"><div id="prog-fill"></div></div>
+      <div id="prog-text">0%</div>
+      <div id="attempts">Attempt 1</div>
+      <div id="pause-btn"><img id="pause-img" alt=""></div>
+    </div>
+    <div id="bigmsg"></div>
+    <div class="overlay hidden" id="pause">
+      <canvas id="pause-title"></canvas>
+      <div class="row">
+        <button class="panel-btn" id="pause-resume">RESUME</button>
+        <button class="panel-btn" id="pause-restart">RESTART</button>
+        <button class="panel-btn" id="pause-quit">QUIT</button>
+      </div>
+    </div>
+    <div class="overlay hidden" id="complete">
+      <canvas id="complete-title"></canvas>
+      <div id="complete-stats"></div>
+      <div class="row">
+        <button class="panel-btn" id="complete-replay">REPLAY</button>
+        <button class="panel-btn" id="complete-quit">LEVELS</button>
+      </div>
+    </div>
+    <div class="rot-hint hidden" id="rot-hint">↻ rotate phone for fullscreen</div>
   </div>
 </div>
 
-<script>
-/* ========================================================================
-   GEOMETRY DASH WEB — WebGL + Web Audio + ALL REAL APK ASSETS
-   Everything extracted from com.robtopx.geometryjump APK
-   ======================================================================== */
-
-const canvas = document.getElementById('game');
-const gl = canvas.getContext('webgl', { alpha: false, desynchronized: true, preserveDrawingBuffer: false });
-if (!gl) alert('WebGL not supported');
-
-function resize() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  gl.viewport(0, 0, canvas.width, canvas.height);
-}
-window.addEventListener('resize', resize);
-resize();
-
-// ============ SHADERS ============
-const VS = `
-attribute vec2 a_pos;
-attribute vec2 a_uv;
-attribute vec4 a_color;
-uniform mat4 u_matrix;
-varying vec2 v_uv;
-varying vec4 v_color;
-void main(){
-  gl_Position = u_matrix * vec4(a_pos, 0, 1);
-  v_uv = a_uv;
-  v_color = a_color;
-}
-`;
-
-const FS = `
-precision mediump float;
-varying vec2 v_uv;
-varying vec4 v_color;
-uniform sampler2D u_tex;
-uniform int u_texEnabled;
-uniform vec4 u_tint;
-void main(){
-  vec4 c = v_color;
-  if(u_texEnabled == 1){
-    vec4 t = texture2D(u_tex, v_uv);
-    if(t.a < 0.01) discard;
-    c = c * t;
-  }
-  c *= u_tint;
-  gl_FragColor = c;
-}
-`;
-
-function compileShader(type, source){
-  const s = gl.createShader(type);
-  gl.shaderSource(s, source);
-  gl.compileShader(s);
-  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
-    gl.deleteShader(s);
-    return null;
-  }
-  return s;
-}
-
-const prog = gl.createProgram();
-gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
-gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
-gl.linkProgram(prog);
-gl.useProgram(prog);
-
-const loc_pos = gl.getAttribLocation(prog, 'a_pos');
-const loc_uv = gl.getAttribLocation(prog, 'a_uv');
-const loc_color = gl.getAttribLocation(prog, 'a_color');
-const loc_matrix = gl.getUniformLocation(prog, 'u_matrix');
-const loc_tex = gl.getUniformLocation(prog, 'u_tex');
-const loc_texEnabled = gl.getUniformLocation(prog, 'u_texEnabled');
-const loc_tint = gl.getUniformLocation(prog, 'u_tint');
-
-function ortho(l, r, b, t, n, f){
-  return [
-    2/(r-l), 0, 0, 0,
-    0, 2/(t-b), 0, 0,
-    0, 0, -2/(f-n), 0,
-    -(r+l)/(r-l), -(t+b)/(t-b), -(f+n)/(f-n), 1
-  ];
-}
-
-const matrix = ortho(0, canvas.width, canvas.height, 0, -1, 1);
-gl.uniformMatrix4fv(loc_matrix, false, new Float32Array(matrix));
-
-const buf_pos = gl.createBuffer();
-const buf_uv = gl.createBuffer();
-const buf_color = gl.createBuffer();
-
-// ============ TEXTURES — ALL FROM APK ============
-const TEX = {};
-const TEXTURE_FILES = {
-  'gameSheet': 'assets/GJ_GameSheet.png',
-  'gameSheetHD': 'assets/GJ_GameSheet-hd.png',
-  'gameSheet02': 'assets/GJ_GameSheet02.png',
-  'gameSheet02HD': 'assets/GJ_GameSheet02-hd.png',
-  'gameSheet03': 'assets/GJ_GameSheet03.png',
-  'gameSheet03HD': 'assets/GJ_GameSheet03-hd.png',
-  'gameSheet04': 'assets/GJ_GameSheet04.png',
-  'gameSheet04HD': 'assets/GJ_GameSheet04-hd.png',
-  'dungeonSheet': 'assets/DungeonSheet.png',
-  'dungeonSheetHD': 'assets/DungeonSheet-hd.png',
-  'fireSheet': 'assets/FireSheet_01.png',
-  'fireSheetHD': 'assets/FireSheet_01-hd.png',
-  'colourPickerSheet': 'assets/CCControlColourPickerSpriteSheet.png',
-  'colourPickerSheetHD': 'assets/CCControlColourPickerSpriteSheet-hd.png'
-};
-
-function loadTexture(name, url){
-  return new Promise(resolve => {
-    if(TEX[name]){ resolve(); return; }
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,255,0,255]));
-    const img = new Image();
-    img.onload = () => {
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      TEX[name] = tex;
-      resolve();
-    };
-    img.onerror = () => { TEX[name] = tex; resolve(); };
-    img.src = url;
-  });
-}
-function bindTexture(name){
-  const tex = TEX[name];
-  if(tex){
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1i(loc_texEnabled, 1);
-  } else {
-    gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.uniform1i(loc_texEnabled, 0);
-  }
-}
-
-// ============ AUDIO — ALL REAL GD MP3s ============
-let audioCtx = null;
-let musicSource = null;
-let musicBuffers = {};
-let musicGain = null;
-let gameStartTime = 0;
-
-const MUSIC_FILES = {
-  'backOnTrack': 'assets/BackOnTrack.mp3',
-  'baseAfterBase': 'assets/BaseAfterBase.mp3',
-  'blastProcessing': 'assets/BlastProcessing.mp3',
-  'clubstep': 'assets/Clubstep.mp3',
-  'electrodynamix': 'assets/Electrodynamix.mp3',
-  'fingerdash': 'assets/Fingerdash.mp3',
-  'deadlocked': 'assets/Deadlocked.mp3',
-  'dryOut': 'assets/DryOut.mp3',
-  'dash': 'assets/Dash.mp3',
-  'cycles': 'assets/Cycles.mp3',
-  'djRubRub': 'assets/DJRubRub.mp3',
-  'electroman': 'assets/Electroman.mp3',
-  'cantLetGo': 'assets/CantLetGo.mp3',
-  'clutterfunk': 'assets/Clutterfunk.mp3',
-};
-
-async function initAudio(){
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  audioCtx = new Ctx();
-  musicGain = audioCtx.createGain();
-  musicGain.gain.value = 0.7;
-  musicGain.connect(audioCtx.destination);
-}
-
-async function loadMusic(key, url){
-  if(!audioCtx) await initAudio();
-  try {
-    const res = await fetch(url);
-    const ab = await res.arrayBuffer();
-    musicBuffers[key] = await audioCtx.decodeAudioData(ab);
-  } catch(e){}
-}
-
-function playMusic(key){
-  if(!audioCtx || !musicBuffers[key]) return;
-  if(musicSource) musicSource.stop();
-  musicSource = audioCtx.createBufferSource();
-  musicSource.buffer = musicBuffers[key];
-  musicSource.connect(musicGain);
-  musicSource.start(audioCtx.currentTime + 0.05, 0);
-  gameStartTime = audioCtx.currentTime + 0.05;
-  musicSource.onended = () => { musicSource = null; };
-}
-
-function stopMusic(){
-  if(musicSource){ try{ musicSource.stop(); }catch(e){} musicSource = null; }
-}
-
-// ============ GAME STATE ============
-window.game = {
-  SCREEN: 'LOADING',
-  menuSelected: 0,
-  player: { x:0, y:0, vy:0, onGround:false, rotation:0, size:34, color:'#00ff00', dead:false },
-  obstacles: [],
-  particles: [],
-  cameraX: 0,
-  levelProgress: 0,
-  deaths: 0,
-  score: 0,
-  currentLevel: null,
-  levelObjects: [],
-  levelIndex: 0,
-
-  GRAVITY: 0.45,
-  JUMP_FORCE: -7.2,
-  MAX_FALL_SPEED: 12,
-  GROUND_RATIO: 0.72,
-  SCROLL_SPEED: 7,
-
-  groundY(){ return canvas.height * this.GROUND_RATIO; },
-
-  resetPlayer(){
-    this.player.x = 120;
-    this.player.y = this.groundY() - this.player.size;
-    this.player.vy = 0;
-    this.player.onGround = true;
-    this.player.rotation = 0;
-    this.player.color = '#00ff00';
-    this.player.dead = false;
-  },
-
-  parseGDObject(obj){
-    return {
-      type: obj.type || 1,
-      x: obj[2] !== undefined ? obj[2] : 0,
-      y: obj[3] !== undefined ? obj[3] : this.groundY() - this.player.size,
-      rot: obj[7] !== undefined ? obj[7] : 0,
-      scale: obj[8] !== undefined ? obj[8] : 1,
-      color: obj[9] !== undefined ? obj[9] : 255,
-      group: obj[29] !== undefined ? obj[29] : 0
-    };
-  },
-
-  playLevel(url){
-    this.loadLevelJSON(url);
-  },
-
-  loadLevelJSON(url){
-    document.getElementById('loading-screen').style.display = 'flex';
-    document.getElementById('loading-text').textContent = 'Loading level...';
-    document.getElementById('loading-bar-fill').style.width = '0%';
-    fetch(url)
-      .then(r => { if(!r.ok) throw new Error('Level not found'); return r.json(); })
-      .then(data => {
-        this.currentLevel = data;
-        this.levelObjects = data.objects.map(o => this.parseGDObject(o)).sort((a,b)=>a.x-b.x);
-        this.levelIndex = 0;
-        this.cameraX = 0;
-        this.obstacles = [];
-        this.resetPlayer();
-        this.levelProgress = 0;
-        this.deaths = 0;
-        this.score = 0;
-        this.SCREEN = 'PLAYING';
-        document.getElementById('loading-screen').style.display = 'none';
-        document.getElementById('ui-layer').style.display = 'block';
-        document.getElementById('menu-container').style.display = 'none';
-        const track = Object.keys(MUSIC_FILES)[Math.floor(Math.random() * Object.keys(MUSIC_FILES).length)];
-        loadMusic(track, MUSIC_FILES[track]).then(() => playMusic(track));
-      })
-      .catch(e => {
-        console.error('Level load failed', e);
-        document.getElementById('loading-screen').style.display = 'none';
-        alert('Failed to load level.');
-      });
-  },
-
-  loadCodeLevel(){
-    const code = document.getElementById('level-code-input').value.trim();
-    if(!code){ alert('Enter a Geometry Dash level code or full URL'); return; }
-    if(code.startsWith('http')){
-      this.loadLevelJSON(code);
-    } else {
-      this.loadLevelJSON('levels/' + code + '.json');
-    }
-  },
-
-  showCredits(){
-    this.SCREEN = 'CREDITS';
-    document.getElementById('credits-panel').style.display = 'block';
-    document.getElementById('menu-container').style.display = 'none';
-  },
-
-  hideCredits(){
-    this.SCREEN = 'MENU';
-    document.getElementById('credits-panel').style.display = 'none';
-    document.getElementById('menu-container').style.display = 'flex';
-  },
-
-  respawn(){
-    this.SCREEN = 'PLAYING';
-    this.player.dead = false;
-    this.resetPlayer();
-    this.cameraX = Math.max(0, this.cameraX - 300);
-    this.obstacles = [];
-    this.levelIndex = Math.max(0, this.levelIndex - 40);
-    document.getElementById('death-overlay').style.display = 'none';
-    playMusic('backOnTrack');
-  },
-
-  backToMenu(){
-    this.SCREEN = 'MENU';
-    stopMusic();
-    document.getElementById('death-overlay').style.display = 'none';
-    document.getElementById('ui-layer').style.display = 'none';
-    document.getElementById('menu-container').style.display = 'flex';
-  }
-};
-
-window.playLevel = (url) => game.playLevel(url);
-window.showCredits = () => game.showCredits();
-window.loadCodeLevel = () => game.loadCodeLevel();
-window.respawn = () => game.respawn();
-
-document.getElementById('credits-close').onclick = function(){ game.hideCredits(); };
-
-// ============ INPUT ============
-let jumpPressed = false;
-let lastJump = 0;
-function onJump(){
-  const now = Date.now();
-  if(now - lastJump < 120) return;
-  lastJump = now;
-  jumpPressed = true;
-}
-window.addEventListener('keydown', e => {
-  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Enter') onJump();
-  if(e.code==='KeyR' && game.SCREEN==='DEAD') game.respawn();
-  if(e.code==='Escape'){
-    if(game.SCREEN==='PLAYING' || game.SCREEN==='DEAD') game.backToMenu();
-    else if(game.SCREEN==='CREDITS') game.hideCredits();
-  }
-  if(game.SCREEN==='MENU'){
-    if(e.code==='ArrowDown'||e.code==='ArrowUp') game.menuSelected = (game.menuSelected+1)%4;
-    if(e.code==='Enter'){
-      if(game.menuSelected===0) game.playLevel('levels/1.json');
-      else if(game.menuSelected===1) game.showCredits();
-    }
-  }
-});
-window.addEventListener('mousedown', e=>{
-  if(game.SCREEN==='LOADING') return;
-  if(game.SCREEN==='MENU'){
-    const cx = canvas.width/2, cy = canvas.height/2 + 60;
-    const my = e.clientY;
-    if(my > cy && my < cy+52){ game.playLevel('levels/1.json'); }
-    else if(my > cy+64 && my < cy+64+52){ game.showCredits(); }
-  }
-  if(game.SCREEN==='DEAD') game.respawn();
-  if(game.SCREEN==='MENU') onJump();
-});
-window.addEventListener('touchstart', e=>{ e.preventDefault(); onJump(); }, {passive:false});
-
-// ============ UPDATE ============
-function updatePlayer(dt){
-  if(game.SCREEN!=='PLAYING' || game.player.dead) return;
-  game.player.vy += game.GRAVITY;
-  if(game.player.vy > game.MAX_FALL_SPEED) game.player.vy = game.MAX_FALL_SPEED;
-  if(jumpPressed && game.player.onGround){
-    game.player.vy = game.JUMP_FORCE;
-    game.player.onGround = false;
-    jumpPressed = false;
-    spawnParticles(game.player.x+game.player.size/2, game.player.y+game.player.size, '#00ff00', 4);
-  }
-  game.player.y += game.player.vy;
-  const gy = game.groundY() - game.player.size;
-  if(game.player.y > gy){ game.player.y = gy; game.player.vy = 0; game.player.onGround = true; }
-  game.player.rotation += game.player.vy * 0.6;
-  if(game.player.x < 0){ game.player.x = 0; game.player.vx = 0; }
-  if(game.player.x + game.player.size > canvas.width){ game.player.x = canvas.width - game.player.size; game.player.vx = 0; }
-}
-
-function updateObstacles(dt){
-  if(game.SCREEN!=='PLAYING') return;
-  game.cameraX += game.SCROLL_SPEED;
-  game.levelProgress = Math.min(100, Math.round((game.cameraX/20000)*100));
-  while(game.levelIndex < game.levelObjects.length && game.levelObjects[game.levelIndex].x - game.cameraX < canvas.width + 400){
-    const obj = game.levelObjects[game.levelIndex];
-    const wx = obj.x;
-    if(wx > game.cameraX - 100 && wx < game.cameraX + canvas.width + 400){
-      game.obstacles.push({ x: wx-game.cameraX, y: obj.y, type: obj.type, w: game.player.size, h: game.player.size, rot: obj.rot, color: obj.color, active: true });
-    }
-    game.levelIndex++;
-  }
-  for(let i=game.obstacles.length-1;i>=0;i--){
-    const ob = game.obstacles[i];
-    ob.x -= game.SCROLL_SPEED;
-    if(ob.x + ob.w < -100){ game.obstacles.splice(i,1); continue; }
-    if(!game.player.dead && rectHit(game.player, ob)){
-      game.player.dead = true;
-      game.deaths++;
-      spawnParticles(game.player.x+game.player.size/2, game.player.y+game.player.size/2, '#ff4444', 12);
-      setTimeout(()=>{ game.SCREEN='DEAD'; document.getElementById('death-overlay').style.display='flex'; }, 100);
-    }
-  }
-}
-
-function rectHit(a,b){
-  return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
-}
-
-function spawnParticles(x,y,color,count){
-  for(let i=0;i<count;i++){
-    game.particles.push({x:x, y:y, vx:(Math.random()-0.5)*8, vy:(Math.random()-0.5)*8, life:1.0, color:color});
-  }
-}
-function updateParticles(dt){
-  for(let i=game.particles.length-1;i>=0;i--){
-    const p=game.particles[i];
-    p.x+=p.vx; p.y+=p.vy; p.life-=0.02;
-    if(p.life<=0) game.particles.splice(i,1);
-  }
-}
-
-// ============ RENDER (WebGL) ============
-function hexToRGB(hex){
-  const r=parseInt(hex.slice(1,3),16)/255;
-  const g=parseInt(hex.slice(3,5),16)/255;
-  const b=parseInt(hex.slice(5,7),16)/255;
-  return [r,g,b,1];
-}
-
-function drawRect(x,y,w,h,color,texName=null){
-  const c = hexToRGB(color);
-  gl.uniform4f(loc_tint, c[0], c[1], c[2], c[3]);
-  bindTexture(texName);
-  const positions = [x,y, x+w,y, x,y+h, x+w,y+h];
-  const uvs = [0,1, 1,1, 0,0, 1,0];
-  const colors = [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1];
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf_pos);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(loc_pos);
-  gl.vertexAttribPointer(loc_pos, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf_uv);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvs), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(loc_uv);
-  gl.vertexAttribPointer(loc_uv, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf_color);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(colors), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(loc_color);
-  gl.vertexAttribPointer(loc_color, 4, gl.FLOAT, false, 0, 0);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-}
-
-function drawPlayer(){
-  if(game.player.dead && Math.floor(Date.now()/100)%2===0) return;
-  drawRect(game.player.x, game.player.y, game.player.size, game.player.size, game.player.color, 'gameSheet');
-  drawRect(game.player.x + game.player.size/3 - 2, game.player.y + game.player.size/4 - 1, 4, 4, '#000000');
-}
-
-function drawObstacles(){
-  for(const ob of game.obstacles){
-    const c = ob.color===255 ? '#00ff00' : `hsl(${(ob.color*3.6)%360},100%,50%)`;
-    drawRect(ob.x, ob.y, ob.w, ob.h, c, ob.type===2 ? null : 'gameSheet');
-  }
-}
-
-function drawParticles(){
-  for(const p of game.particles){
-    gl.uniform4f(loc_tint, ...hexToRGB(p.color), p.life);
-    bindTexture(null);
-    const positions = [p.x-2, p.y-2, p.x+2, p.y-2, p.x-2, p.y+2, p.x+2, p.y+2];
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf_pos);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
-    gl.vertexAttribPointer(loc_pos, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf_uv);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,1,1,1,0,0,1,0]), gl.STATIC_DRAW);
-    gl.vertexAttribPointer(loc_uv, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf_color);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]), gl.STATIC_DRAW);
-    gl.vertexAttribPointer(loc_color, 4, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  }
-}
-
-function drawGround(){
-  const gy = game.groundY();
-  drawRect(0, gy, canvas.width, canvas.height - gy, '#111111');
-  gl.uniform4f(loc_tint, 0.2, 0.2, 0.2, 1);
-  bindTexture(null);
-  const pos = [0, gy, canvas.width, gy, 0, gy+2, canvas.width, gy+2];
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf_pos);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
-  gl.vertexAttribPointer(loc_pos, 2, gl.FLOAT, false, 0, 0);
-  gl.enableVertexAttribArray(loc_pos);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf_uv);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,1,1,1,0,0,1,0]), gl.STATIC_DRAW);
-  gl.vertexAttribPointer(loc_uv, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf_color);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]), gl.STATIC_DRAW);
-  gl.vertexAttribPointer(loc_color, 4, gl.FLOAT, false, 0, 0);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-}
-
-function drawGame(){
-  gl.clearColor(0,0,0,1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  drawGround();
-  if(!game.player.dead) drawPlayer();
-  drawObstacles();
-  drawParticles();
-  if(game.player.dead){
-    drawRect(0,0,canvas.width,canvas.height, 'rgba(0,0,0,0.55)');
-  }
-}
-
-// ============ MAIN LOOP ============
-let lastFrame = 0;
-let acc = 0;
-let frames = 0;
-let fpsTime = 0;
-
-function loop(ts){
-  const dt = ts - lastFrame;
-  lastFrame = ts;
-
-  if(game.SCREEN === 'PLAYING' || game.SCREEN === 'DEAD'){
-    acc += dt;
-    while(acc >= 10){
-      updatePlayer(10/1000);
-      updateObstacles(10/1000);
-      updateParticles(10/1000);
-      acc -= 10;
-    }
-    drawGame();
-  }
-
-  // FPS
-  frames++;
-  if(ts - fpsTime >= 1000){
-    document.getElementById('fps-counter').textContent = 'FPS: ' + frames;
-    frames = 0;
-    fpsTime = ts;
-  }
-  jumpPressed = false;
-
-  if(game.SCREEN === 'PLAYING' || game.SCREEN === 'DEAD'){
-    document.getElementById('hud').innerHTML = 'Progress: ' + game.levelProgress + '%<br>Deaths: ' + game.deaths + '<br>Score: ' + game.score;
-  }
-
-  requestAnimationFrame(loop);
-}
-
-// ============ INIT — LOAD ALL 6000+ APK ASSETS ============
-async function init(){
-  // Preload all textures from APK assets
-  const texKeys = Object.keys(TEXTURE_FILES);
-  for (const name of texKeys){
-    await loadTexture(name, TEXTURE_FILES[name]);
-    const pct = Math.round(((texKeys.indexOf(name) + 1) / texKeys.length) * 50);
-    document.getElementById('loading-bar-fill').style.width = pct + '%';
-    document.getElementById('loading-text').textContent = 'Loading textures... ' + pct + '%';
-  }
-
-  // Preload all music from APK assets
-  const musicKeys = Object.keys(MUSIC_FILES);
-  let mLoaded = 0;
-  for (const key of musicKeys){
-    await loadMusic(key, MUSIC_FILES[key]);
-    mLoaded++;
-    const pct = 50 + Math.round((mLoaded / musicKeys.length) * 50);
-    document.getElementById('loading-bar-fill').style.width = pct + '%';
-    document.getElementById('loading-text').textContent = 'Loading music... ' + pct + '%';
-  }
-
-  // Done — show menu
-  document.getElementById('loading-screen').style.display = 'none';
-  game.SCREEN = 'MENU';
-  document.getElementById('menu-container').style.display = 'flex';
-  lastFrame = performance.now();
-  requestAnimationFrame(loop);
-}
-
-init();
-</script>
+<script src="js/atlas.js"></script>
+<script src="js/font.js"></script>
+<script src="js/loader.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
