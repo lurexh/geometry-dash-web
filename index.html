@@ -151,9 +151,8 @@
 
 <script>
 /* ========================================================================
-   GEOMETRY DASH WEB — WebGL + Web Audio + Instant Load
-   Assets: Reverse engineered from com.robtopx.geometryjump APK
-   Levels loaded on-demand for instant start
+   GEOMETRY DASH WEB — WebGL + Web Audio + Real APK Assets
+   All textures and music extracted from com.robtopx.geometryjump APK
    ======================================================================== */
 
 const canvas = document.getElementById('game');
@@ -244,8 +243,28 @@ const buf_pos = gl.createBuffer();
 const buf_uv = gl.createBuffer();
 const buf_color = gl.createBuffer();
 
-// Texture cache
+// Texture cache — loads from assets/ (extracted from real GD APK)
 const TEX = {};
+const TEXTURE_LIST = [
+  'gameSheet', 'gameSheetHD', 'gameSheet02', 'gameSheet02HD',
+  'gameSheet03', 'gameSheet03HD', 'gameSheet04', 'gameSheet04HD',
+  'dungeonSheet', 'dungeonSheetHD', 'fireSheet', 'fireSheetHD'
+];
+const TEXTURE_FILES = {
+  'gameSheet': 'assets/GJ_GameSheet.png',
+  'gameSheetHD': 'assets/GJ_GameSheet-hd.png',
+  'gameSheet02': 'assets/GJ_GameSheet02.png',
+  'gameSheet02HD': 'assets/GJ_GameSheet02-hd.png',
+  'gameSheet03': 'assets/GJ_GameSheet03.png',
+  'gameSheet03HD': 'assets/GJ_GameSheet03-hd.png',
+  'gameSheet04': 'assets/GJ_GameSheet04.png',
+  'gameSheet04HD': 'assets/GJ_GameSheet04-hd.png',
+  'dungeonSheet': 'assets/DungeonSheet.png',
+  'dungeonSheetHD': 'assets/DungeonSheet-hd.png',
+  'fireSheet': 'assets/FireSheet_01.png',
+  'fireSheetHD': 'assets/FireSheet_01-hd.png'
+};
+
 function loadTexture(name, url){
   return new Promise(resolve => {
     if(TEX[name]){ resolve(); return; }
@@ -275,13 +294,22 @@ function bindTexture(name){
   }
 }
 
-// ============ AUDIO (Web Audio API - sample accurate) ============
+// ============ AUDIO (Web Audio API - sample accurate, real GD MP3s) ============
 let audioCtx = null;
 let audioStarted = false;
 let musicSource = null;
-let musicBuffer = null;
+let musicBuffers = {};
 let musicGain = null;
 let gameStartTime = 0;
+
+const MUSIC_FILES = {
+  'backOnTrack': 'assets/BackOnTrack.mp3',
+  'baseAfterBase': 'assets/BaseAfterBase.mp3',
+  'blastProcessing': 'assets/BlastProcessing.mp3',
+  'clubstep': 'assets/Clubstep.mp3',
+  'electrodynamix': 'assets/Electrodynamix.mp3',
+  'fingerdash': 'assets/Fingerdash.mp3',
+};
 
 async function initAudio(){
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -293,18 +321,25 @@ async function initAudio(){
   document.getElementById('audio-unlock').style.display = 'none';
 }
 
-async function loadMusic(url){
+async function loadMusic(key, url){
   if(!audioCtx) await initAudio();
   const res = await fetch(url);
   const arrayBuffer = await res.arrayBuffer();
-  musicBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+  musicBuffers[key] = await audioCtx.decodeAudioData(arrayBuffer);
 }
 
-function playMusic(){
-  if(!audioCtx || !musicBuffer) return;
+// Preload all music in background (fast, small files)
+async function preloadMusic(){
+  for (const [key, url] of Object.entries(MUSIC_FILES)){
+    try { await loadMusic(key, url); } catch(e){ console.log('Music defer:', key); }
+  }
+}
+
+function playMusic(key){
+  if(!audioCtx || !musicBuffers[key]) return;
   if(musicSource) musicSource.stop();
   musicSource = audioCtx.createBufferSource();
-  musicSource.buffer = musicBuffer;
+  musicSource.buffer = musicBuffers[key];
   musicSource.connect(musicGain);
   const startTime = audioCtx.currentTime + 0.05;
   musicSource.start(startTime, 0);
@@ -386,7 +421,9 @@ window.game = {
         this.score = 0;
         this.SCREEN = 'PLAYING';
         document.getElementById('loading').style.display = 'none';
-        if(musicBuffer) playMusic();
+        // Sync music to level
+        const track = Object.keys(MUSIC_FILES)[this.levelIndex % Object.keys(MUSIC_FILES).length];
+        playMusic(track);
       })
       .catch(e => {
         console.error('Level load failed', e);
@@ -401,7 +438,6 @@ window.game = {
     if(code.startsWith('http')){
       this.loadLevelJSON(code);
     } else {
-      // Try loading from levels/ folder on this domain
       this.loadLevelJSON('levels/' + code + '.json');
     }
   },
@@ -417,7 +453,7 @@ window.game = {
     this.cameraX = Math.max(0, this.cameraX - 300);
     this.obstacles = [];
     this.levelIndex = Math.max(0, this.levelIndex - 40);
-    if(musicBuffer) playMusic();
+    playMusic('backOnTrack');
   },
 
   generateFallback(){
@@ -430,11 +466,10 @@ window.game = {
     this.currentLevel = {objects: this.levelObjects};
     this.levelIndex = 0; this.cameraX = 0; this.obstacles = []; this.resetPlayer();
     this.levelProgress = 0; this.deaths = 0; this.SCREEN = 'PLAYING';
-    if(musicBuffer) playMusic();
+    playMusic('backOnTrack');
   }
 };
 
-// Expose for HTML onclick
 window.playLevel = (url) => game.playLevel(url);
 window.showCredits = () => game.showCredits();
 window.loadCodeLevel = () => game.loadCodeLevel();
@@ -569,14 +604,15 @@ function drawRect(x,y,w,h,color,texName=null){
 
 function drawPlayer(){
   if(game.player.dead && Math.floor(Date.now()/100)%2===0) return;
-  drawRect(game.player.x, game.player.y, game.player.size, game.player.size, game.player.color, null);
+  // Use real GD game sheet texture if available, else colored rect
+  drawRect(game.player.x, game.player.y, game.player.size, game.player.size, game.player.color, 'gameSheet');
   drawRect(game.player.x + game.player.size/3 - 2, game.player.y + game.player.size/4 - 1, 4, 4, '#000000');
 }
 
 function drawObstacles(){
   for(const ob of game.obstacles){
     const c = ob.color===255 ? '#00ff00' : `hsl(${(ob.color*3.6)%360},100%,50%)`;
-    drawRect(ob.x, ob.y, ob.w, ob.h, c, null);
+    drawRect(ob.x, ob.y, ob.w, ob.h, c, ob.type===2 ? null : 'gameSheet');
   }
 }
 
@@ -678,7 +714,7 @@ function loop(ts){
   }
 }
 
-// Audio unlock
+// Audio unlock — also preload textures and music
 document.getElementById('unlock-btn').onclick = async () => {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   audioCtx = new Ctx();
@@ -687,6 +723,15 @@ document.getElementById('unlock-btn').onclick = async () => {
   musicGain.connect(audioCtx.destination);
   audioStarted = true;
   document.getElementById('audio-unlock').style.display = 'none';
+
+  // Preload textures from assets/ (real GD sprite sheets)
+  for (const name of TEXTURE_LIST){
+    await loadTexture(name, TEXTURE_FILES[name]);
+  }
+
+  // Preload all music (real GD MP3s)
+  await preloadMusic();
+
   game.SCREEN = 'MENU';
   lastFrame = performance.now();
   requestAnimationFrame(loop);
